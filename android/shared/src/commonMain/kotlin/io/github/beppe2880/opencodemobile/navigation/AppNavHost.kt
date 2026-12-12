@@ -31,6 +31,7 @@ import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DragIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -797,10 +798,12 @@ private fun SessionsListDetail(
             val maxListWidth = (windowWidth - ChatMinWidth).coerceAtLeast(ListPaneMinWidth)
             // Applied at once on release; the saved value catches up through the settings flow.
             var fraction by remember(appSettings.listPaneFraction) { mutableStateOf(appSettings.listPaneFraction) }
+            var desktopListWidth by rememberSaveable { mutableStateOf(320f) }
             val shownWidth = if (desktopFormFactor) {
                 // Fixed on desktop: resizing the window never resizes the list; it only
-                // hides it (full-screen chat) below the split width and brings it back above.
-                minOf(320.dp, maxListWidth)
+                // hides it (full-screen chat) below the split width and brings it back
+                // above. Dragging the divider handle sets this width directly.
+                minOf(desktopListWidth.dp, maxListWidth)
             } else {
                 fraction?.let { (windowWidth * it).coerceIn(ListPaneMinWidth, maxListWidth) }
                     ?: (windowWidth * DEFAULT_LIST_PANE_FRACTION).coerceIn(ListPaneDefaultMinWidth, ListPaneDefaultMaxWidth)
@@ -913,10 +916,10 @@ private fun SessionsListDetail(
                 }
             }
             // Drawn over both panes so it can straddle the divider and still receive taps.
-            if (appSettings.listPaneHandle && !desktopFormFactor) ListPaneHandle(
+            if (appSettings.listPaneHandle) ListPaneHandle(
                 listHidden = hidden,
                 onToggle = { listHidden = !listHidden },
-                resizeOnly = swipeToggles,
+                resizeOnly = swipeToggles || desktopFormFactor,
                 modifier = Modifier
                     .align(Alignment.CenterStart)
                     .offset(x = (listWidth - HandleWidth / 2).coerceAtLeast(0.dp))
@@ -930,7 +933,9 @@ private fun SessionsListDetail(
                                     // Continue from where the finger left the list, without a jump.
                                     animatedWidth.snapTo(dropped)
                                     dragWidth = null
-                                    if (dropped < ListPaneMinWidth / 2) {
+                                    if (desktopFormFactor) {
+                                        desktopListWidth = dropped.coerceIn(ListPaneMinWidth, 520.dp).value
+                                    } else if (dropped < ListPaneMinWidth / 2) {
                                         listHidden = true
                                     } else {
                                         listHidden = false
@@ -943,7 +948,9 @@ private fun SessionsListDetail(
                         ) { change, amount ->
                             change.consume()
                             val delta = with(density) { amount.toDp() } * if (rtl) -1f else 1f
-                            dragWidth = ((dragWidth ?: animatedWidth.value) + delta).coerceIn(0.dp, maxListWidth)
+                            val dragMin = if (desktopFormFactor) ListPaneMinWidth else 0.dp
+                            val dragMax = if (desktopFormFactor) minOf(520.dp, maxListWidth) else maxListWidth
+                            dragWidth = ((dragWidth ?: animatedWidth.value) + delta).coerceIn(dragMin, dragMax)
                         }
                     },
             )
@@ -962,38 +969,41 @@ private fun SessionTabBar(
 ) {
     val c = OcTheme.colors
     val closeLabel = stringResource(UiRes.string.oc_close)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(c.bgDeep)
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = OcSpacing.sm, vertical = OcSpacing.xs),
-        horizontalArrangement = Arrangement.spacedBy(OcSpacing.xs),
-    ) {
-        tabs.forEach { id ->
-            val active = id == activeId
-            Surface(
-                shape = RoundedCornerShape(OcRadius.md),
-                color = if (active) c.layer02 else c.bgBase,
-                border = BorderStroke(1.dp, c.borderBase),
-                modifier = Modifier.clickable { onSelect(id) },
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = titles[id] ?: id.take(8),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = if (active) c.textBase else c.textMuted,
-                        maxLines = 1,
-                        modifier = Modifier
-                            .widthIn(max = 180.dp)
-                            .padding(start = OcSpacing.sm, top = OcSpacing.xs, bottom = OcSpacing.xs),
-                    )
-                    IconButton(onClick = { onClose(id) }, modifier = Modifier.size(28.dp)) {
-                        Icon(Icons.Outlined.Close, contentDescription = closeLabel, modifier = Modifier.size(14.dp))
+    Column {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(c.bgDeep)
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = OcSpacing.sm, vertical = OcSpacing.xs),
+            horizontalArrangement = Arrangement.spacedBy(OcSpacing.xs),
+        ) {
+            tabs.forEach { id ->
+                val active = id == activeId
+                Surface(
+                    shape = RoundedCornerShape(OcRadius.md),
+                    color = if (active) c.layer02 else c.bgBase,
+                    border = BorderStroke(1.dp, c.borderBase),
+                    modifier = Modifier.clickable { onSelect(id) },
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = titles[id] ?: id.take(8),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (active) c.textBase else c.textMuted,
+                            maxLines = 1,
+                            modifier = Modifier
+                                .widthIn(max = 180.dp)
+                                .padding(start = OcSpacing.sm, top = OcSpacing.xs, bottom = OcSpacing.xs),
+                        )
+                        IconButton(onClick = { onClose(id) }, modifier = Modifier.size(28.dp)) {
+                            Icon(Icons.Outlined.Close, contentDescription = closeLabel, modifier = Modifier.size(14.dp))
+                        }
                     }
                 }
             }
         }
+        HorizontalDivider(color = c.borderBase)
     }
 }
 
