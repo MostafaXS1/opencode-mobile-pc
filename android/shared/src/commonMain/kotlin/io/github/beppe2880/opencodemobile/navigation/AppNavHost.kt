@@ -42,6 +42,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,6 +55,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isAltPressed
@@ -102,6 +104,7 @@ import io.github.beppe2880.opencodemobile.core.ui.components.OcButtonVariant
 import io.github.beppe2880.opencodemobile.core.ui.components.OcEmptyState
 import io.github.beppe2880.opencodemobile.core.ui.components.OcSharedContent
 import io.github.beppe2880.opencodemobile.core.ui.components.editable
+import io.github.beppe2880.opencodemobile.core.ui.platform.LocalTitleBarSlot
 import io.github.beppe2880.opencodemobile.core.ui.platform.OcBackHandler
 import io.github.beppe2880.opencodemobile.core.ui.platform.desktopFormFactor
 import io.github.beppe2880.opencodemobile.core.ui.resources.oc_close
@@ -552,7 +555,28 @@ fun AppNavHost(
     Column(modifier) {
         val showTabs = desktopFormFactor && hasActiveServer && openedTabs.isNotEmpty() &&
             (chatSessionId != null || topEntry?.destination?.hasRoute<SessionsDestination>() == true)
-        if (showTabs) {
+        // With the app's own title bar the tabs sit in it, beside the app name, instead of
+        // in a row under it; the desktop host provides the slot and draws it there.
+        val titleBarSlot = LocalTitleBarSlot.current
+        val tabsInTitleBar = showTabs && titleBarSlot.enabled
+        SideEffect {
+            titleBarSlot.content = if (tabsInTitleBar) {
+                {
+                    SessionTabBar(
+                        tabs = openedTabs,
+                        titles = tabTitles,
+                        activeId = activeTabId,
+                        onSelect = ::openTab,
+                        onClose = ::closeTab,
+                        onShortcutsHelp = { showShortcutsHelp = true },
+                        inTitleBar = true,
+                    )
+                }
+            } else {
+                null
+            }
+        }
+        if (showTabs && !tabsInTitleBar) {
             SessionTabBar(
                 tabs = openedTabs,
                 titles = tabTitles,
@@ -1002,6 +1026,8 @@ private fun SessionTabBar(
     onSelect: (String) -> Unit,
     onClose: (String) -> Unit,
     onShortcutsHelp: () -> Unit,
+    /** Drawn inside the app's own title bar: transparent, no divider under it. */
+    inTitleBar: Boolean = false,
 ) {
     val c = OcTheme.colors
     val closeLabel = stringResource(UiRes.string.oc_close)
@@ -1009,10 +1035,14 @@ private fun SessionTabBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(c.bgDeep)
+                .background(if (inTitleBar) Color.Transparent else c.bgDeep)
                 .horizontalScroll(rememberScrollState())
-                .padding(horizontal = OcSpacing.sm, vertical = OcSpacing.xs),
+                .padding(
+                    horizontal = if (inTitleBar) OcSpacing.lg else OcSpacing.sm,
+                    vertical = if (inTitleBar) 0.dp else OcSpacing.xs,
+                ),
             horizontalArrangement = Arrangement.spacedBy(OcSpacing.xs),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             tabs.forEach { id ->
                 val active = id == activeId
@@ -1061,7 +1091,7 @@ private fun SessionTabBar(
                 )
             }
         }
-        HorizontalDivider(color = c.borderBase)
+        if (!inTitleBar) HorizontalDivider(color = c.borderBase)
     }
 }
 

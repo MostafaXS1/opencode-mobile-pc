@@ -60,6 +60,8 @@ import io.github.beppe2880.opencodemobile.core.domain.NoUpdateInstaller
 import io.github.beppe2880.opencodemobile.core.domain.ServerRepository
 import io.github.beppe2880.opencodemobile.core.domain.SettingsRepository
 import io.github.beppe2880.opencodemobile.core.domain.UpdateInstaller
+import io.github.beppe2880.opencodemobile.core.ui.platform.LocalTitleBarSlot
+import io.github.beppe2880.opencodemobile.core.ui.platform.TitleBarSlot
 import io.github.beppe2880.opencodemobile.core.ui.theme.OcTheme
 import io.github.beppe2880.opencodemobile.core.ui.theme.isDark
 import io.github.beppe2880.opencodemobile.feature.settings.AppInfo
@@ -202,14 +204,18 @@ fun main() {
                 }
             }
             val density = LocalDensity.current
+            // The session tabs draw into this slot inside the custom title bar (see
+            // LocalTitleBarSlot); disabled unless the app's own decorations are on.
+            val titleBarSlot = remember { TitleBarSlot(enabled = customDecorations) }
             Box(Modifier.fillMaxSize()) {
                 CompositionLocalProvider(
                     LocalDensity provides Density(density.density * densityScale, density.fontScale),
+                    LocalTitleBarSlot provides titleBarSlot,
                 ) {
                     Column(Modifier.fillMaxSize()) {
                         if (customDecorations) {
                             OcTheme(darkTheme = appSettings.theme.isDark(), openCodeTheme = appSettings.openCodeTheme) {
-                                WindowTitleBar(window, windowState, windowIcon) { exitApplication() }
+                                WindowTitleBar(window, windowState, windowIcon, titleBarSlot) { exitApplication() }
                             }
                         }
                         Box(Modifier.weight(1f)) {
@@ -244,7 +250,13 @@ fun main() {
  * Labels stay in English like the window title — this module has no strings of its own.
  */
 @Composable
-private fun WindowTitleBar(window: java.awt.Window, state: WindowState, icon: Painter?, onClose: () -> Unit) {
+private fun WindowTitleBar(
+    window: java.awt.Window,
+    state: WindowState,
+    icon: Painter?,
+    slot: TitleBarSlot,
+    onClose: () -> Unit,
+) {
     val colors = OcTheme.colors
     val maximized = state.placement == WindowPlacement.Maximized
     fun toggleMaximized() {
@@ -280,7 +292,10 @@ private fun WindowTitleBar(window: java.awt.Window, state: WindowState, icon: Pa
             style = MaterialTheme.typography.titleSmall,
             color = colors.textBase,
         )
-        Spacer(Modifier.weight(1f))
+        // The session tabs, when the shared navigation puts them here.
+        Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.CenterStart) {
+            slot.content?.invoke()
+        }
         TitleBarButton(label = "Minimize", onClick = { state.isMinimized = true }) {
             Box(Modifier.width(11.dp).height(1.5.dp).background(colors.textBase))
         }

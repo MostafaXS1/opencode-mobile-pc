@@ -65,7 +65,8 @@ transcript cache in `~/.cache/opencode-mobile/`.
   built-in resize strips and a hairline border) and draws the app's own title bar —
   icon and name, drag to move, double-click to maximize, minimize/maximize/close
   buttons — themed like the app. The frame is chosen at launch, so toggling applies
-  after a restart. Desktop only.
+  after a restart. Desktop only. With the app's own frame, the open-session tabs (below)
+  sit in the title bar beside the app name instead of in a row under it.
 - The window uses the existing large-screen layout (chat beside the session list),
   scaled to 85% of the system density by default: the shared UI is sized for touch,
   which reads oversized on a desktop display. **Ctrl+plus/minus** scales it (0.60–1.60,
