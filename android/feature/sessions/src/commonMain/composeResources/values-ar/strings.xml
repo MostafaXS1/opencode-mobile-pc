@@ -11,6 +11,7 @@
     <string name="sessions_projects_title">المشاريع</string>
     <string name="sessions_settings">الإعدادات</string>
     <string name="sessions_new">جلسة جديدة</string>
+    <string name="sessions_refresh">تحديث</string>
     <string name="sessions_today">اليوم</string>
     <string name="sessions_yesterday">أمس</string>
     <string name="sessions_this_week">هذا الأسبوع</string>

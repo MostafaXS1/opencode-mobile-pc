@@ -17,6 +17,9 @@ kotlin {
     }
     iosArm64()
     iosSimulatorArm64()
+    jvm("desktop") {
+        compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11) }
+    }
 
     sourceSets {
         commonMain.dependencies {

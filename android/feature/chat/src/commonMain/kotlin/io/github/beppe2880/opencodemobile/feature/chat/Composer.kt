@@ -83,6 +83,15 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -263,13 +272,42 @@ internal fun Composer(
                 }
             }
             val draft by rememberUpdatedState(state.draft)
+            val currentUiState by rememberUpdatedState(state)
+            var shiftHeld by remember { mutableStateOf(false) }
             LaunchedEffect(text) {
+                var previous = text.text.toString()
                 snapshotFlow { text.text.toString() }
                     .distinctUntilChanged()
-                    .collect {
-                        if (it != draft) {
-                            reported.addLast(it)
-                            onEvent(ChatEvent.DraftChanged(it))
+                    .collect { current ->
+                        val before = previous
+                        previous = current
+                        // Some backends (Wayland text-input) deliver Enter as a bare "\n"
+                        // commit that never becomes a key event, so the preview handlers
+                        // above miss it: catch that single-character insertion here,
+                        // undo it, and send instead. Shift+Enter keeps its newline.
+                        val insertAt = if (!shiftHeld) newlineInsertionIndex(before, current) else null
+                        if (insertAt != null) {
+                            val cleaned = current.removeRange(insertAt, insertAt + 1)
+                            text.edit {
+                                replace(insertAt, insertAt + 1, "")
+                                placeCursorBeforeCharAt(insertAt)
+                            }
+                            previous = cleaned
+                            if (cleaned != draft) {
+                                reported.addLast(cleaned)
+                                onEvent(ChatEvent.DraftChanged(cleaned))
+                            }
+                            val ui = currentUiState
+                            if (!ui.sending && !ui.reverting && !ui.creatingSession &&
+                                (cleaned.isNotBlank() || ui.uploads.isNotEmpty())
+                            ) {
+                                onEvent(ChatEvent.Send)
+                            }
+                            return@collect
+                        }
+                        if (current != draft) {
+                            reported.addLast(current)
+                            onEvent(ChatEvent.DraftChanged(current))
                         }
                     }
             }
@@ -307,24 +345,71 @@ internal fun Composer(
             ) { mode ->
                 when (mode) {
                     BoxMode.Editor -> {
-                        BasicTextField(
-                            state = text,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(end = OcSpacing.sm, top = OcSpacing.xs, bottom = OcSpacing.xs)
-                                .heightIn(min = 40.dp)
-                                .focusRequester(focus)
-                                .semantics { contentDescription = placeholder }
-                                .then(contentReceiver)
-                                .then(pasteMenu)
-                                .testTag("chat_composer_field"),
-                            textStyle = MaterialTheme.typography.bodyMedium.copy(color = c.textBase),
-                            cursorBrush = SolidColor(c.bgAccent),
-                            outputTransformation = quoteStyle,
-                            lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 1, maxHeightInLines = 6),
-                            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                            decorator = decorator,
-                        )
+                        Box(
+                            Modifier.onPreviewKeyEvent { event ->
+                                // Ancestor preview: fires on the way down to the focused
+                                // field on every backend, before the field handles Enter.
+                                // Also tracks Shift for the text-level Enter fallback in
+                                // the draft collector (Wayland text-input commits).
+                                if (event.key == Key.ShiftLeft || event.key == Key.ShiftRight) {
+                                    shiftHeld = event.type == KeyEventType.KeyDown
+                                    false
+                                } else if (event.type == KeyEventType.KeyDown &&
+                                    (event.key == Key.Enter || event.key == Key.NumPadEnter) &&
+                                    !event.isShiftPressed && !event.isCtrlPressed && !event.isMetaPressed
+                                ) {
+                                    if (state.canSend) onEvent(ChatEvent.Send)
+                                    true
+                                } else {
+                                    false
+                                }
+                            },
+                        ) {
+                            BasicTextField(
+                                state = text,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(end = OcSpacing.sm, top = OcSpacing.xs, bottom = OcSpacing.xs)
+                                    .heightIn(min = 40.dp)
+                                    .focusRequester(focus)
+                                    // Hardware keyboards: Enter sends, Shift+Enter keeps the newline.
+                                    // Preview, so this runs before the field inserts the newline itself.
+                                    .onPreviewKeyEvent { event ->
+                                        if (event.type == KeyEventType.KeyDown &&
+                                            (event.key == Key.Enter || event.key == Key.NumPadEnter) &&
+                                            !event.isShiftPressed && !event.isCtrlPressed && !event.isMetaPressed
+                                        ) {
+                                            if (state.canSend) onEvent(ChatEvent.Send)
+                                            true
+                                        } else {
+                                            false
+                                        }
+                                    }
+                                    // Bubble fallback in case a backend delivers Enter only
+                                    // after the field (or not to preview handlers at all).
+                                    .onKeyEvent { event ->
+                                        if (event.type == KeyEventType.KeyDown &&
+                                            (event.key == Key.Enter || event.key == Key.NumPadEnter) &&
+                                            !event.isShiftPressed && !event.isCtrlPressed && !event.isMetaPressed
+                                        ) {
+                                            if (state.canSend) onEvent(ChatEvent.Send)
+                                            true
+                                        } else {
+                                            false
+                                        }
+                                    }
+                                    .semantics { contentDescription = placeholder }
+                                    .then(contentReceiver)
+                                    .then(pasteMenu)
+                                    .testTag("chat_composer_field"),
+                                textStyle = MaterialTheme.typography.bodyMedium.copy(color = c.textBase),
+                                cursorBrush = SolidColor(c.bgAccent),
+                                outputTransformation = quoteStyle,
+                                lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 1, maxHeightInLines = 6),
+                                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                                decorator = decorator,
+                            )
+                        }
                     }
                     BoxMode.Held -> HeldRecorderBar(elapsedMs, level, reducedMotion, holdCancel)
                     BoxMode.Recorder -> RecorderBar(
@@ -421,6 +506,17 @@ internal fun Composer(
             }
         }
     }
+}
+
+/**
+ * The index where [after] gained a single `"\n"` over [before], or null when the change
+ * is anything else (typing, paste, IME commits of whole words all change more).
+ */
+private fun newlineInsertionIndex(before: String, after: String): Int? {
+    if (after.length != before.length + 1) return null
+    var index = 0
+    while (index < before.length && before[index] == after[index]) index++
+    return if (after[index] == '\n' && after.removeRange(index, index + 1) == before) index else null
 }
 
 /** What the text area of the message box shows. */

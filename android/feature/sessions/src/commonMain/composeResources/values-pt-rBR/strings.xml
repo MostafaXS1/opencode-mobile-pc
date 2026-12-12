@@ -11,6 +11,7 @@
     <string name="sessions_projects_title">Projetos</string>
     <string name="sessions_settings">Configurações</string>
     <string name="sessions_new">Nova sessão</string>
+    <string name="sessions_refresh">Atualizar</string>
     <string name="sessions_today">Hoje</string>
     <string name="sessions_yesterday">Ontem</string>
     <string name="sessions_this_week">Esta semana</string>

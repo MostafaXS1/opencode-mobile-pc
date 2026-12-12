@@ -16,6 +16,9 @@ kotlin {
     }
     iosArm64()
     iosSimulatorArm64()
+    jvm("desktop") {
+        compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11) }
+    }
 
     sourceSets {
         commonMain.dependencies {
@@ -42,6 +45,9 @@ kotlin {
         }
         iosMain.dependencies {
             implementation(libs.jb.navigationevent.compose)
+        }
+        getByName("desktopMain").dependencies {
+            implementation(libs.jcefmaven)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)

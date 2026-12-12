@@ -118,6 +118,9 @@ internal interface CameraAccess {
     fun openSettings()
 }
 
+/** Whether this platform scans QR codes with a camera; when false the scan action is hidden. */
+internal expect val qrScannerSupported: Boolean
+
 @Composable
 internal expect fun rememberCameraAccess(): CameraAccess
 

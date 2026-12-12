@@ -37,6 +37,8 @@ koin = "4.2.2"
 # ---- Networking ----
 okhttp = "5.5.1"
 ktor = "3.6.1"
+# JCEF with bundled Chromium natives, for the desktop terminal and Mermaid web views.
+jcefmaven = "135.0.20"
 
 # ---- Markdown rendering (Compose) ----
 markdownRenderer = "0.46.0"
@@ -133,6 +135,7 @@ koin-compose-viewmodel = { group = "io.insert-koin", name = "koin-compose-viewmo
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
 ktor-client-core = { group = "io.ktor", name = "ktor-client-core", version.ref = "ktor" }
 ktor-client-okhttp = { group = "io.ktor", name = "ktor-client-okhttp", version.ref = "ktor" }
+jcefmaven = { group = "me.friwi", name = "jcefmaven", version.ref = "jcefmaven" }
 ktor-client-darwin = { group = "io.ktor", name = "ktor-client-darwin", version.ref = "ktor" }
 ktor-client-content-negotiation = { group = "io.ktor", name = "ktor-client-content-negotiation", version.ref = "ktor" }
 ktor-client-logging = { group = "io.ktor", name = "ktor-client-logging", version.ref = "ktor" }

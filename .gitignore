@@ -5,3 +5,5 @@ node_modules/
 .maestro/output/
 .playwright-mcp/
 /tmp/
+# Built by android/desktopApp/build-appimage.sh
+OpenCodeMobile-*.AppImage

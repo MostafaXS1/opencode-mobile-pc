@@ -11,6 +11,7 @@
     <string name="sessions_projects_title">Проекты</string>
     <string name="sessions_settings">Настройки</string>
     <string name="sessions_new">Новая сессия</string>
+    <string name="sessions_refresh">Обновить</string>
     <string name="sessions_today">Сегодня</string>
     <string name="sessions_yesterday">Вчера</string>
     <string name="sessions_this_week">На этой неделе</string>

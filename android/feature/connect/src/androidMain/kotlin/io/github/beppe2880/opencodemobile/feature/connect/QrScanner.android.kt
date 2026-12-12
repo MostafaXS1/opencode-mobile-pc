@@ -39,6 +39,8 @@ import com.google.zxing.common.HybridBinarizer
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
+internal actual val qrScannerSupported: Boolean = true
+
 @Composable
 internal actual fun rememberCameraAccess(): CameraAccess {
     val context = LocalContext.current

@@ -1,0 +1,96 @@
+# OpenCode Mobile for desktop (Linux)
+
+A third, desktop target of the same Kotlin Multiplatform app: the screens, themes,
+ViewModels and generated OpenCode client are the shared `commonMain` code; this module
+adds only a JVM window and the `desktopMain` implementations of the platform seams
+(next to `androidMain`/`iosMain` in each library module).
+
+## Run from source
+
+Needs a JDK with `jpackage` (17+; the Gradle toolchain provisions JDK 21 itself) and,
+for configuring the Android targets, an Android SDK with platform 37
+(`ANDROID_HOME`, e.g. `~/Android/Sdk` with `platforms;android-37.0` installed).
+
+```bash
+cd android
+./gradlew :desktopApp:run            # window, 1280x800
+./gradlew :desktopApp:desktopTest    # common tests on the desktop target
+```
+
+## Build the AppImage
+
+```bash
+cd android
+./desktopApp/build-appimage.sh       # writes OpenCodeMobile-<version>-<arch>.AppImage at the repo root
+```
+
+The script builds the Compose Desktop distributable (jpackage app image with its own
+runtime, so no JRE is needed on the target machine), assembles an AppDir and packs it
+with `appimagetool` (downloaded once to `~/.cache/opencode-mobile/appimage-tools`),
+falling back to a manually appended squashfs image. It needs `curl` and `mksquashfs`
+(`squashfs-tools`). The release (ProGuard) distributable currently fails on unresolved
+optional-dependency references from Ktor/OkHttp, so the script uses the unobfuscated
+`createDistributable` build type.
+
+## Connecting to your server
+
+On the same machine there is nothing to pair: at launch the app looks for the local
+OpenCode background service and connects to it directly (`LocalOpencodeConnector`):
+
+1. It reads the service's own `service.json` (`~/.local/state/opencode/service.json`,
+   plus the config copy under `~/.config/opencode/`) for its loopback URL and password,
+   and saves it as a password server named "This computer" — no pairing code involved.
+   Re-read on every launch, so a restarted service (new port/password) replaces the
+   stale auto profile instead of stranding the app on the connect screen.
+2. Failing that, it asks the CLI (`opencode service status`, starting the service if
+   needed) and redeems a one-time `opencode pair` link through the shared pairing flow.
+
+Manual setups keep working: there is no camera QR scan on desktop (the button is
+hidden), so for another machine use **Paste link** with an `opencode pair` link, or
+enter a server URL with a **Password**. LAN discovery also finds `opencode serve`
+instances on port 4096.
+
+Saved servers live in `~/.config/opencode-mobile/servers.properties` (owner-only),
+settings and drafts in JVM preferences under `opencode-mobile/*`, and the Room
+transcript cache in `~/.cache/opencode-mobile/`.
+
+## Desktop differences
+
+- The window uses the existing large-screen layout (chat beside the session list),
+  scaled to 85% of the system density by default: the shared UI is sized for touch,
+  which reads oversized on a desktop display. **Ctrl+plus/minus** scales it (0.60–1.60,
+  persisted), **Ctrl+0** resets. Minimum window size is 960×620.
+- The session list pane is fixed-width (320dp) on desktop: resizing the window never
+  stretches it — below the split width it hides (full-screen chat) and reappears when
+  widened again. There is no drag handle or swipe-resize on desktop.
+- Pull-to-refresh and swipe gestures have desktop buttons instead where they matter:
+  a **Refresh** button in the sessions header; delete/archive/mute stay in the row
+  overflow menu; switching chats is the tab bar below.
+- **Open-session tabs** (desktop): every opened chat becomes a tab in open order
+  above the chat. Click to switch, the × closes; **Ctrl+Tab / Ctrl+Shift+Tab** (or
+  Alt+Down/Up) cycle, **Ctrl+1–9,0** jump to a tab, **Ctrl+W** closes the active tab,
+  **Ctrl+Shift+T** reopens the last closed one.
+- Keyboard shortcuts mirror OpenCode's TUI keybinds (leader = Ctrl+X, 2s window):
+  `<leader>n` new session, `<leader>l` session list, `<leader>s` status/settings,
+  `<leader>t` themes (Settings → Appearance), `<leader>w` close tab,
+  `<leader>1–9/0` quick-switch tabs; direct bindings `ctrl+o` recent sessions,
+  `ctrl+tab`/`ctrl+shift+tab`/`alt+down`/`alt+up` cycle tabs, `ctrl+shift+t` reopen
+  tab, `ctrl+1–9/0` select tab; plus the GUI standards `Ctrl+N/L/K/P/W/comma`,
+  `Ctrl+T`/`Ctrl+`` ` toggle the terminal, `Ctrl+Q` quit, `Esc` back. In the composer,
+  **Enter sends, Shift+Enter inserts a newline** (also on backends that deliver Enter
+  as a text commit, via a text-level fallback). TUI-only actions with no GUI seam
+  (model/agent cycling on Tab, rename/delete/pin keys, leader+c/m/g/x/u) are not
+  bound; their features live in the chat/menus as before.
+- **Terminal and Mermaid diagrams run in an embedded Chromium (JCEF)**, like the
+  WebViews on Android/iOS: the bundled xterm.js/mermaid.js pages are served from the
+  extracted resources with the app bridge inlined (`CefRuntime` in `:core:ui`). The
+  first terminal open downloads the browser bundle (~340 MB) to
+  `~/.cache/opencode-mobile/cef/`; after that it starts offline. The virtual key bar
+  is hidden on desktop (there is a physical keyboard); typed keys reach the shell
+  through whichever window holds focus — the CEF window itself, the Compose
+  container's key forwarder, or the AWT toolkit listener — and Ctrl+V pastes.
+- System dictation, notifications, widgets, the app lock and QR scanning are hidden
+  rather than faked, following the iOS pattern.
+- Cloud voice input works (microphone via `javax.sound.sampled`); file/photo picking,
+  paste-image, image save/copy and transcript export use Swing/AWT dialogs.
+- Copy/share actions that need a share sheet copy to the clipboard instead.

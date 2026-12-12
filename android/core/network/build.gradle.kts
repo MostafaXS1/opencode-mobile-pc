@@ -14,6 +14,9 @@ kotlin {
     }
     iosArm64()
     iosSimulatorArm64()
+    jvm("desktop") {
+        compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11) }
+    }
 
     compilerOptions {
         optIn.add("kotlin.io.encoding.ExperimentalEncodingApi")
@@ -36,6 +39,9 @@ kotlin {
         }
         iosMain.dependencies {
             implementation(libs.ktor.client.darwin)
+        }
+        getByName("desktopMain").dependencies {
+            implementation(libs.ktor.client.okhttp)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)

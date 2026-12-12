@@ -294,14 +294,16 @@ private fun DiscoveredServers(
 @Composable
 private fun QuickActions(onScan: () -> Unit, onPaste: () -> Unit, busy: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(OcSpacing.sm)) {
-        OcButton(
-            text = stringResource(Res.string.connect_scan),
-            onClick = onScan,
-            enabled = !busy,
-            leadingIcon = Icons.Outlined.QrCodeScanner,
-            variant = OcButtonVariant.Inverse,
-            modifier = Modifier.fillMaxWidth().testTag("connect_scan_button"),
-        )
+        if (qrScannerSupported) {
+            OcButton(
+                text = stringResource(Res.string.connect_scan),
+                onClick = onScan,
+                enabled = !busy,
+                leadingIcon = Icons.Outlined.QrCodeScanner,
+                variant = OcButtonVariant.Inverse,
+                modifier = Modifier.fillMaxWidth().testTag("connect_scan_button"),
+            )
+        }
         OcButton(
             text = stringResource(Res.string.connect_paste),
             onClick = onPaste,

@@ -48,6 +48,7 @@ import io.github.beppe2880.opencodemobile.core.ui.components.OcSpinner
 import io.github.beppe2880.opencodemobile.core.ui.components.OcTopBar
 import io.github.beppe2880.opencodemobile.core.ui.components.editable
 import io.github.beppe2880.opencodemobile.core.ui.platform.OcBackHandler
+import io.github.beppe2880.opencodemobile.core.ui.platform.desktopFormFactor
 import io.github.beppe2880.opencodemobile.core.ui.platform.rememberTextClipboard
 import io.github.beppe2880.opencodemobile.core.ui.resources.oc_back
 import io.github.beppe2880.opencodemobile.core.ui.theme.OcSpacing
@@ -134,24 +135,27 @@ fun TerminalScreen(
             }
             // Keep connection feedback outside the selection overlay's bounds.
             LinkBanner(state.link, onRestart = { onEvent(TerminalEvent.Restart) })
-            KeyBar(
-                rows = state.keyRows,
-                modifierState = state::modifier,
-                onPress = { key ->
-                    if (key == BarKey.Paste) {
-                        scope.launch {
-                            val text = clipboard.getText()
-                            if (!text.isNullOrEmpty()) onEvent(TerminalEvent.Paste(text))
+            // Virtual keys are for touch keyboards; a physical keyboard needs none.
+            if (!desktopFormFactor) {
+                KeyBar(
+                    rows = state.keyRows,
+                    modifierState = state::modifier,
+                    onPress = { key ->
+                        if (key == BarKey.Paste) {
+                            scope.launch {
+                                val text = clipboard.getText()
+                                if (!text.isNullOrEmpty()) onEvent(TerminalEvent.Paste(text))
+                            }
+                        } else {
+                            onEvent(TerminalEvent.Press(key))
                         }
-                    } else {
-                        onEvent(TerminalEvent.Press(key))
-                    }
-                },
-                onEdit = { onEvent(TerminalEvent.EditKeys(true)) },
-                fullscreen = state.fullscreen,
-                onExitFullscreen = { onEvent(TerminalEvent.Fullscreen(false)) },
-                modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars).editable(SettingsPart.KeyBar, LocalEditMode.current),
-            )
+                    },
+                    onEdit = { onEvent(TerminalEvent.EditKeys(true)) },
+                    fullscreen = state.fullscreen,
+                    onExitFullscreen = { onEvent(TerminalEvent.Fullscreen(false)) },
+                    modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars).editable(SettingsPart.KeyBar, LocalEditMode.current),
+                )
+            }
         }
     }
 

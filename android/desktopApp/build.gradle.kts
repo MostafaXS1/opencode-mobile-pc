@@ -1,0 +1,50 @@
+import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+
+// The desktop app: a thin host like iosApp, but for a JVM window instead of a scene.
+// All screens and Koin bindings are shared; see :shared and the iosMain MainViewController.
+plugins {
+    alias(libs.plugins.kotlin.multiplatform)
+    alias(libs.plugins.compose.multiplatform)
+    alias(libs.plugins.kotlin.compose)
+}
+
+/** `version.txt` at the repository root, passed to the app as [io.github.beppe2880.opencodemobile.feature.settings.AppInfo] version. */
+val appVersionName = rootProject.file("../version.txt").takeIf { it.exists() }?.readText()?.trim() ?: "dev"
+
+kotlin {
+    jvm("desktop") {
+        compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11) }
+    }
+
+    sourceSets {
+        getByName("desktopMain").dependencies {
+            implementation(project(":shared"))
+            implementation(project(":core:data"))
+            implementation(project(":core:domain"))
+            implementation(project(":core:api"))
+            implementation(project(":feature:settings"))
+            implementation(compose.desktop.currentOs)
+            implementation(libs.compose.material3)
+            implementation(libs.koin.core)
+        }
+    }
+}
+
+compose.desktop {
+    application {
+        mainClass = "io.github.beppe2880.opencodemobile.desktop.MainKt"
+        jvmArgs += "-DopencodeMobile.version=$appVersionName"
+        nativeDistributions {
+            targetFormats(TargetFormat.Deb, TargetFormat.Rpm)
+            packageName = "opencode-mobile"
+            packageVersion = appVersionName
+            description = "A desktop client for an OpenCode server: sessions, live chat, permissions and diffs."
+            vendor = "OpenCode Mobile contributors"
+            linux {
+                appCategory = "Development"
+                // The AppImage (build-appimage.sh) uses this icon too.
+                iconFile = file("src/desktopMain/resources/opencode-mobile.png")
+            }
+        }
+    }
+}

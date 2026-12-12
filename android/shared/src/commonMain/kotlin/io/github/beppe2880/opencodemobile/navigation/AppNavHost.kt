@@ -6,24 +6,36 @@ import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DragIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -37,6 +49,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -61,6 +84,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import io.github.beppe2880.opencodemobile.core.domain.DEFAULT_LIST_PANE_FRACTION
 import io.github.beppe2880.opencodemobile.core.domain.ServerRepository
+import io.github.beppe2880.opencodemobile.core.domain.SessionRepository
 import io.github.beppe2880.opencodemobile.core.domain.SettingsArea
 import io.github.beppe2880.opencodemobile.core.domain.SettingsPart
 import io.github.beppe2880.opencodemobile.core.domain.SettingsRepository
@@ -73,6 +97,8 @@ import io.github.beppe2880.opencodemobile.core.ui.components.OcEmptyState
 import io.github.beppe2880.opencodemobile.core.ui.components.OcSharedContent
 import io.github.beppe2880.opencodemobile.core.ui.components.editable
 import io.github.beppe2880.opencodemobile.core.ui.platform.OcBackHandler
+import io.github.beppe2880.opencodemobile.core.ui.platform.desktopFormFactor
+import io.github.beppe2880.opencodemobile.core.ui.resources.oc_close
 import io.github.beppe2880.opencodemobile.core.ui.theme.OcRadius
 import io.github.beppe2880.opencodemobile.core.ui.theme.OcSpacing
 import io.github.beppe2880.opencodemobile.core.ui.theme.OcTheme
@@ -108,10 +134,12 @@ import io.github.beppe2880.opencodemobile.shared.resources.app_session_drawer
 import io.github.beppe2880.opencodemobile.shared.resources.app_share_discard
 import io.github.beppe2880.opencodemobile.shared.resources.app_share_needs_server
 import io.github.beppe2880.opencodemobile.shared.resources.app_show_sessions
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
+import io.github.beppe2880.opencodemobile.core.ui.resources.Res as UiRes
 
 @Serializable
 data class ConnectDestination(val addServer: Boolean = false)
@@ -264,150 +292,405 @@ fun AppNavHost(
         }
     }
 
-    NavHost(
-        navController = navController,
-        startDestination = start,
-        modifier = modifier.onSizeChanged { width = with(density) { it.width.toDp() } },
-    ) {
-        composable<ConnectDestination> { entry ->
-            val args = entry.toRoute<ConnectDestination>()
-            ConnectRoute(
-                // Only for a first connection: "Add server" from Settings is for real servers.
-                onTryDemo = onTryDemo.takeUnless { args.addServer },
-                showBack = args.addServer,
-                onBack = { navController.popBackStack() },
-                banner = {
-                    share?.let { pending ->
-                        if (!isDemo) SharedWaitingForServer(pending.content, onDiscard = { scope.launch { shares.discard() } })
-                    }
-                },
-                onConnected = {
-                    if (args.addServer) {
-                        navController.popBackStack(SessionsDestination, inclusive = false)
-                    } else {
-                        navController.navigate(SessionsDestination) {
-                            popUpTo<ConnectDestination> { inclusive = true }
-                        }
-                    }
-                },
-            )
-        }
-        composable<SessionsDestination> {
-            SessionsListDetail(
-                demo = isDemo,
-                onOpenChatFullScreen = navController::openChat,
-                onOpenSettings = { navController.navigate(SettingsDestination()) },
-                // Rapid taps should still leave one page to pop when returning to Sessions.
-                onOpenServers = { navController.navigate(ServersDestination) { launchSingleTop = true } },
-                onOpenWhatsNew = navController::openWhatsNew,
-                openNewSession = pendingNewSession,
-                onNewSessionOpened = { pendingNewSession = false },
-                selectSession = pendingSelection,
-                onSessionSelected = { pendingSelection = null },
-                onOpenTerminal = { navController.navigate(TerminalDestination(it)) },
-                onOpenFile = { directory, path -> navController.navigate(FileDestination(directory, path)) },
-                onBrowseFiles = { navController.navigate(FileBrowserDestination(it)) { launchSingleTop = true } },
-            )
-        }
-        composable<ChatDestination> { entry ->
-            val args = entry.toRoute<ChatDestination>()
-            val switchSession: (String) -> Unit = {
-                // Replaces this chat, so Back still returns to the session list.
-                navController.navigate(ChatDestination(it)) {
-                    popUpTo<ChatDestination> { inclusive = true }
+    val sessionsRepository = koinInject<SessionRepository>()
+
+    // Open-session tabs (desktop): every chat that is opened becomes a tab, in open
+    // order, mirroring the TUI's session tabs (ctrl+tab next, <leader>w close,
+    // ctrl+shift+t reopen, ctrl+1-9/0 select).
+    var openedTabs by rememberSaveable { mutableStateOf<List<String>>(emptyList()) }
+    var closedTabs by remember { mutableStateOf<List<String>>(emptyList()) }
+    var activeSplitSession by rememberSaveable { mutableStateOf<String?>(null) }
+    val chatSessionId = if (topEntry?.destination?.hasRoute<ChatDestination>() == true) {
+        runCatching { topEntry?.toRoute<ChatDestination>()?.sessionId }.getOrNull()
+    } else {
+        null
+    }
+
+    fun addTab(id: String) {
+        if (id !in openedTabs) openedTabs = openedTabs + id
+    }
+
+    LaunchedEffect(chatSessionId) {
+        chatSessionId?.let(::addTab)
+    }
+
+    val activeTabId = chatSessionId ?: activeSplitSession?.takeIf { it in openedTabs }
+
+    var tabTitles by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    LaunchedEffect(openedTabs) {
+        if (openedTabs.isEmpty()) {
+            tabTitles = emptyMap()
+        } else {
+            val sessions = sessionsRepository.list(limit = 100).getOrNull().orEmpty()
+            var titles = sessions.associate { it.id to it.title.ifBlank { it.id.take(8) } }
+            for (id in openedTabs) {
+                if (id !in titles) {
+                    val session = sessionsRepository.get(id).getOrNull()
+                    if (session != null) titles = titles + (id to session.title.ifBlank { id.take(8) })
                 }
             }
-            // Shares the list's ViewModel with the session list below in the back stack.
-            val sessionsEntry = remember(entry) { runCatching { navController.getBackStackEntry(SessionsDestination) }.getOrNull() }
-            val swipeSensitivity = koinInject<SettingsRepository>().settings.collectAsStateWithLifecycle().value.swipeSensitivity
-            // Always there, so the chat stays in place when the swipe setting changes: the chat
-            // pulls the drawer only while its live settings choose it, or on wide windows showing
-            // the chat list panel instead of the list beside the chat.
-            SessionDrawerHost(
-                currentSessionId = args.sessionId,
-                sessionsOwner = sessionsEntry,
-                demo = isDemo,
-                sensitivity = swipeSensitivity,
-                onOpenChat = switchSession,
-                onOpenSettings = { navController.navigate(SettingsDestination()) },
-            ) { drawer ->
-                ChatRoute(
-                    sessionId = args.sessionId,
+            tabTitles = titles
+        }
+    }
+
+    fun openTab(id: String) {
+        activeSplitSession = id
+        if (chatSessionId != null) {
+            navController.navigate(ChatDestination(id)) {
+                popUpTo<ChatDestination> { inclusive = true }
+            }
+        } else {
+            navController.popBackStack(SessionsDestination, inclusive = false)
+            pendingSelection = id
+        }
+    }
+
+    fun closeTab(id: String): Boolean {
+        val index = openedTabs.indexOf(id)
+        if (index < 0) return false
+        closedTabs = (closedTabs + id).takeLast(20)
+        openedTabs = openedTabs - id
+        if (id == activeTabId) {
+            val neighbor = openedTabs.getOrNull(index - 1) ?: openedTabs.firstOrNull()
+            if (neighbor != null) {
+                openTab(neighbor)
+            } else if (chatSessionId != null) {
+                navController.popBackStack()
+            } else {
+                activeSplitSession = null
+            }
+        }
+        return true
+    }
+
+    fun closeActiveTab(): Boolean =
+        activeTabId?.let { closeTab(it) } ?: navController.popBackStack()
+
+    fun cycleTab(direction: Int) {
+        if (openedTabs.isEmpty()) {
+            scope.launch {
+                val first = sessionsRepository.list(limit = 1).getOrNull()?.firstOrNull() ?: return@launch
+                addTab(first.id)
+                openTab(first.id)
+            }
+            return
+        }
+        val current = activeTabId?.let { openedTabs.indexOf(it) } ?: -1
+        openTab(openedTabs[(current + direction).mod(openedTabs.size)])
+    }
+
+    fun selectTabIndex(index: Int): Boolean {
+        val id = openedTabs.getOrNull(index) ?: return false
+        openTab(id)
+        return true
+    }
+
+    fun reopenClosedTab(): Boolean {
+        val id = closedTabs.lastOrNull() ?: return false
+        closedTabs = closedTabs.dropLast(1)
+        addTab(id)
+        openTab(id)
+        return true
+    }
+
+    fun openTerminalForActive() {
+        val sessionId = chatSessionId ?: activeTabId ?: return
+        scope.launch {
+            val directory = sessionsRepository.get(sessionId).getOrNull()?.directory
+            if (directory != null) navController.navigate(TerminalDestination(directory))
+        }
+    }
+
+    // Desktop keyboard shortcuts, copied from OpenCode's TUI keybinds: the leader is
+    // Ctrl+X with a 2s window (n new session, l session list, s status, t themes,
+    // w close tab, 1-9/0 quick switch), plus the TUI's direct bindings (ctrl+o recent
+    // sessions, ctrl+tab/shift+tab and alt+down/up cycle tabs, ctrl+shift+t reopen
+    // tab, ctrl+1-9/0 select tab) and the GUI standards Ctrl+N/L/K/P/W/comma.
+    // Ctrl+T / Ctrl+` toggle the terminal (the TUI has no terminal screen; its
+    // theme list is the leader-t above). While the terminal is open it owns the
+    // keyboard: only the toggle closes it, everything else goes to the shell.
+    var leaderMode by remember { mutableStateOf(false) }
+    LaunchedEffect(leaderMode) {
+        if (leaderMode) {
+            delay(2000)
+            leaderMode = false
+        }
+    }
+
+    fun handleDesktopShortcut(event: androidx.compose.ui.input.key.KeyEvent): Boolean {
+        if (!desktopFormFactor || !hasActiveServer || event.type != KeyEventType.KeyDown) return false
+        val terminalOpen = navController.currentDestination?.hasRoute<TerminalDestination>() == true
+        val ctrl = event.isCtrlPressed && !event.isMetaPressed
+        if (terminalOpen) {
+            if (ctrl && event.key == Key.Grave) {
+                navController.popBackStack()
+                return true
+            }
+            return false
+        }
+        if (leaderMode) {
+            leaderMode = false
+            return when (event.key) {
+                Key.N -> {
+                    navController.popBackStack(SessionsDestination, inclusive = false)
+                    pendingNewSession = true
+                    true
+                }
+                Key.L -> navController.popBackStack(SessionsDestination, inclusive = false)
+                Key.S -> {
+                    navController.navigate(SettingsDestination()) { launchSingleTop = true }
+                    true
+                }
+                Key.T -> {
+                    navController.navigate(SettingsDestination(SettingsArea.Appearance.name)) { launchSingleTop = true }
+                    true
+                }
+                Key.W -> closeActiveTab()
+                Key.One -> selectTabIndex(0)
+                Key.Two -> selectTabIndex(1)
+                Key.Three -> selectTabIndex(2)
+                Key.Four -> selectTabIndex(3)
+                Key.Five -> selectTabIndex(4)
+                Key.Six -> selectTabIndex(5)
+                Key.Seven -> selectTabIndex(6)
+                Key.Eight -> selectTabIndex(7)
+                Key.Nine -> selectTabIndex(8)
+                Key.Zero -> selectTabIndex(9)
+                else -> false
+            }
+        }
+        if (ctrl && event.key == Key.X) {
+            leaderMode = true
+            return true
+        }
+        if (!ctrl && event.isAltPressed && !event.isMetaPressed) {
+            return when (event.key) {
+                Key.DirectionDown -> {
+                    cycleTab(1)
+                    true
+                }
+                Key.DirectionUp -> {
+                    cycleTab(-1)
+                    true
+                }
+                else -> false
+            }
+        }
+        if (!ctrl) {
+            return event.key == Key.Escape && navController.popBackStack()
+        }
+        return when {
+            event.key == Key.Tab -> {
+                cycleTab(if (event.isShiftPressed) -1 else 1)
+                true
+            }
+            event.isShiftPressed && event.key == Key.T -> reopenClosedTab()
+            else -> when (event.key) {
+                Key.N -> {
+                    navController.popBackStack(SessionsDestination, inclusive = false)
+                    pendingNewSession = true
+                    true
+                }
+                Key.L, Key.K, Key.P, Key.O -> navController.popBackStack(SessionsDestination, inclusive = false)
+                Key.W -> closeActiveTab()
+                Key.Comma -> {
+                    navController.navigate(SettingsDestination()) { launchSingleTop = true }
+                    true
+                }
+                Key.T, Key.Grave -> {
+                    openTerminalForActive()
+                    true
+                }
+                Key.One -> selectTabIndex(0)
+                Key.Two -> selectTabIndex(1)
+                Key.Three -> selectTabIndex(2)
+                Key.Four -> selectTabIndex(3)
+                Key.Five -> selectTabIndex(4)
+                Key.Six -> selectTabIndex(5)
+                Key.Seven -> selectTabIndex(6)
+                Key.Eight -> selectTabIndex(7)
+                Key.Nine -> selectTabIndex(8)
+                Key.Zero -> selectTabIndex(9)
+                else -> false
+            }
+        }
+    }
+
+    // Preview handlers only fire when a descendant holds focus, so on desktop the
+    // root itself takes focus at startup (text fields take over when clicked, and
+    // the preview traversal from the window still passes through here first).
+    val shortcutFocus = remember { FocusRequester() }
+    LaunchedEffect(desktopFormFactor) {
+        if (desktopFormFactor) runCatching { shortcutFocus.requestFocus() }
+    }
+
+    Column(modifier) {
+        val showTabs = desktopFormFactor && hasActiveServer && openedTabs.isNotEmpty() &&
+            (chatSessionId != null || topEntry?.destination?.hasRoute<SessionsDestination>() == true)
+        if (showTabs) {
+            SessionTabBar(
+                tabs = openedTabs,
+                titles = tabTitles,
+                activeId = activeTabId,
+                onSelect = ::openTab,
+                onClose = ::closeTab,
+            )
+        }
+        NavHost(
+            navController = navController,
+            startDestination = start,
+            modifier = Modifier
+                .weight(1f)
+                .onSizeChanged { width = with(density) { it.width.toDp() } }
+                .then(
+                    if (desktopFormFactor) Modifier.focusRequester(shortcutFocus).focusable() else Modifier,
+                )
+                .onPreviewKeyEvent { handleDesktopShortcut(it) },
+        ) {
+            composable<ConnectDestination> { entry ->
+                val args = entry.toRoute<ConnectDestination>()
+                ConnectRoute(
+                    // Only for a first connection: "Add server" from Settings is for real servers.
+                    onTryDemo = onTryDemo.takeUnless { args.addServer },
+                    showBack = args.addServer,
                     onBack = { navController.popBackStack() },
-                    onOpenSession = navController::openChat,
+                    banner = {
+                        share?.let { pending ->
+                            if (!isDemo) SharedWaitingForServer(pending.content, onDiscard = { scope.launch { shares.discard() } })
+                        }
+                    },
+                    onConnected = {
+                        if (args.addServer) {
+                            navController.popBackStack(SessionsDestination, inclusive = false)
+                        } else {
+                            navController.navigate(SessionsDestination) {
+                                popUpTo<ConnectDestination> { inclusive = true }
+                            }
+                        }
+                    },
+                )
+            }
+            composable<SessionsDestination> {
+                SessionsListDetail(
+                    demo = isDemo,
+                    onOpenChatFullScreen = navController::openChat,
+                    onOpenSettings = { navController.navigate(SettingsDestination()) },
+                    // Rapid taps should still leave one page to pop when returning to Sessions.
+                    onOpenServers = { navController.navigate(ServersDestination) { launchSingleTop = true } },
+                    onOpenWhatsNew = navController::openWhatsNew,
+                    openNewSession = pendingNewSession,
+                    onNewSessionOpened = { pendingNewSession = false },
+                    selectSession = pendingSelection,
+                    onSessionSelected = { pendingSelection = null },
+                    onSessionPicked = { id ->
+                        addTab(id)
+                        activeSplitSession = id
+                    },
                     onOpenTerminal = { navController.navigate(TerminalDestination(it)) },
                     onOpenFile = { directory, path -> navController.navigate(FileDestination(directory, path)) },
                     onBrowseFiles = { navController.navigate(FileBrowserDestination(it)) { launchSingleTop = true } },
-                    onSwitchSession = switchSession,
-                    sessionDrawer = drawer,
-                    // Reads the window width state here, so the choice follows folding and unfolding.
-                    drawerSwipe = appSettings.swipeShowsList(width?.let { it >= ListDetailMinWidth } == true),
                 )
             }
-        }
-        composable<SettingsDestination> { entry ->
-            val area = entry.toRoute<SettingsDestination>().area
-            SettingsRoute(
-                initialArea = SettingsArea.entries.firstOrNull { it.name == area },
-                demo = isDemo,
-                onBack = { navController.popBackStack() },
-                onAddServer = onConnectServer ?: { navController.navigate(ConnectDestination(addServer = true)) },
-                onOpenUsage = { navController.navigate(UsageDestination) },
-                onOpenWhatsNew = navController::openWhatsNew,
-                preview = settingsPreviews,
-                onOpenLiveDemo = onCustomizeInDemo,
-            )
-        }
-        composable<ServersDestination> {
-            ServersRoute(
-                demo = isDemo,
-                onBack = { navController.popBackStack(SessionsDestination, inclusive = false) },
-                onAddServer = onConnectServer ?: { navController.navigate(ConnectDestination(addServer = true)) },
-            )
-        }
-        composable<UsageDestination> {
-            UsageRoute(onBack = { navController.popBackStack() })
-        }
-        composable<WhatsNewDestination> {
-            TipsRoute(
-                onBack = { navController.popBackStack() },
-                onOpenChangelog = { navController.navigate(ChangelogDestination) },
-                onOpenVersion = { navController.navigate(VersionDestination(it)) },
-                onOpenFeature = { navController.navigate(FeatureDestination(it)) },
-            )
-        }
-        composable<ChangelogDestination> {
-            WhatsNewRoute(onBack = { navController.popBackStack() })
-        }
-        composable<VersionDestination> { entry ->
-            VersionRoute(
-                version = entry.toRoute<VersionDestination>().version,
-                onBack = { navController.popBackStack() },
-                onOpenFeature = { navController.navigate(FeatureDestination(it)) },
-            )
-        }
-        composable<FeatureDestination> { entry ->
-            FeatureRoute(id = entry.toRoute<FeatureDestination>().id, onBack = { navController.popBackStack() })
-        }
-        composable<TerminalDestination> { entry ->
-            TerminalRoute(directory = entry.toRoute<TerminalDestination>().directory, onBack = { navController.popBackStack() })
-        }
-        composable<FileDestination> { entry ->
-            val args = entry.toRoute<FileDestination>()
-            FileViewerRoute(directory = args.directory, path = args.path, onBack = { navController.popBackStack() })
-        }
-        composable<FileBrowserDestination> { entry ->
-            val args = entry.toRoute<FileBrowserDestination>()
-            FileBrowserRoute(
-                target = FileBrowserTarget(args.directory, args.folder),
-                onBack = { navController.popBackStack() },
-                onClose = { navController.popBackStack(FileBrowserDestination(args.directory), inclusive = true) },
-                onOpenFolder = { folder ->
-                    if (navController.currentBackStackEntry == entry) navController.navigate(FileBrowserDestination(args.directory, folder))
-                },
-                onOpenFile = { path -> navController.navigate(FileDestination(args.directory, path)) { launchSingleTop = true } },
-                onOpenAncestor = { folder -> navController.popBackStack(FileBrowserDestination(args.directory, folder), inclusive = false) },
-            )
+            composable<ChatDestination> { entry ->
+                val args = entry.toRoute<ChatDestination>()
+                val switchSession: (String) -> Unit = {
+                    // Replaces this chat, so Back still returns to the session list.
+                    navController.navigate(ChatDestination(it)) {
+                        popUpTo<ChatDestination> { inclusive = true }
+                    }
+                }
+                // Shares the list's ViewModel with the session list below in the back stack.
+                val sessionsEntry = remember(entry) { runCatching { navController.getBackStackEntry(SessionsDestination) }.getOrNull() }
+                val swipeSensitivity = koinInject<SettingsRepository>().settings.collectAsStateWithLifecycle().value.swipeSensitivity
+                // Always there, so the chat stays in place when the swipe setting changes: the chat
+                // pulls the drawer only while its live settings choose it, or on wide windows showing
+                // the chat list panel instead of the list beside the chat.
+                SessionDrawerHost(
+                    currentSessionId = args.sessionId,
+                    sessionsOwner = sessionsEntry,
+                    demo = isDemo,
+                    sensitivity = swipeSensitivity,
+                    onOpenChat = switchSession,
+                    onOpenSettings = { navController.navigate(SettingsDestination()) },
+                ) { drawer ->
+                    ChatRoute(
+                        sessionId = args.sessionId,
+                        onBack = { navController.popBackStack() },
+                        onOpenSession = navController::openChat,
+                        onOpenTerminal = { navController.navigate(TerminalDestination(it)) },
+                        onOpenFile = { directory, path -> navController.navigate(FileDestination(directory, path)) },
+                        onBrowseFiles = { navController.navigate(FileBrowserDestination(it)) { launchSingleTop = true } },
+                        onSwitchSession = switchSession,
+                        sessionDrawer = drawer,
+                        // Reads the window width state here, so the choice follows folding and unfolding.
+                        drawerSwipe = appSettings.swipeShowsList(width?.let { it >= ListDetailMinWidth } == true),
+                    )
+                }
+            }
+            composable<SettingsDestination> { entry ->
+                val area = entry.toRoute<SettingsDestination>().area
+                SettingsRoute(
+                    initialArea = SettingsArea.entries.firstOrNull { it.name == area },
+                    demo = isDemo,
+                    onBack = { navController.popBackStack() },
+                    onAddServer = onConnectServer ?: { navController.navigate(ConnectDestination(addServer = true)) },
+                    onOpenUsage = { navController.navigate(UsageDestination) },
+                    onOpenWhatsNew = navController::openWhatsNew,
+                    preview = settingsPreviews,
+                    onOpenLiveDemo = onCustomizeInDemo,
+                )
+            }
+            composable<ServersDestination> {
+                ServersRoute(
+                    demo = isDemo,
+                    onBack = { navController.popBackStack(SessionsDestination, inclusive = false) },
+                    onAddServer = onConnectServer ?: { navController.navigate(ConnectDestination(addServer = true)) },
+                )
+            }
+            composable<UsageDestination> {
+                UsageRoute(onBack = { navController.popBackStack() })
+            }
+            composable<WhatsNewDestination> {
+                TipsRoute(
+                    onBack = { navController.popBackStack() },
+                    onOpenChangelog = { navController.navigate(ChangelogDestination) },
+                    onOpenVersion = { navController.navigate(VersionDestination(it)) },
+                    onOpenFeature = { navController.navigate(FeatureDestination(it)) },
+                )
+            }
+            composable<ChangelogDestination> {
+                WhatsNewRoute(onBack = { navController.popBackStack() })
+            }
+            composable<VersionDestination> { entry ->
+                VersionRoute(
+                    version = entry.toRoute<VersionDestination>().version,
+                    onBack = { navController.popBackStack() },
+                    onOpenFeature = { navController.navigate(FeatureDestination(it)) },
+                )
+            }
+            composable<FeatureDestination> { entry ->
+                FeatureRoute(id = entry.toRoute<FeatureDestination>().id, onBack = { navController.popBackStack() })
+            }
+            composable<TerminalDestination> { entry ->
+                TerminalRoute(directory = entry.toRoute<TerminalDestination>().directory, onBack = { navController.popBackStack() })
+            }
+            composable<FileDestination> { entry ->
+                val args = entry.toRoute<FileDestination>()
+                FileViewerRoute(directory = args.directory, path = args.path, onBack = { navController.popBackStack() })
+            }
+            composable<FileBrowserDestination> { entry ->
+                val args = entry.toRoute<FileBrowserDestination>()
+                FileBrowserRoute(
+                    target = FileBrowserTarget(args.directory, args.folder),
+                    onBack = { navController.popBackStack() },
+                    onClose = { navController.popBackStack(FileBrowserDestination(args.directory), inclusive = true) },
+                    onOpenFolder = { folder ->
+                        if (navController.currentBackStackEntry == entry) navController.navigate(FileBrowserDestination(args.directory, folder))
+                    },
+                    onOpenFile = { path -> navController.navigate(FileDestination(args.directory, path)) { launchSingleTop = true } },
+                    onOpenAncestor = { folder -> navController.popBackStack(FileBrowserDestination(args.directory, folder), inclusive = false) },
+                )
+            }
         }
     }
 }
@@ -460,6 +743,8 @@ private fun SessionsListDetail(
     /** A chat to select beside the list (moved there from full screen when the window widened). */
     selectSession: String?,
     onSessionSelected: () -> Unit,
+    /** A chat picked beside the list, reported so the desktop tab bar can track it. */
+    onSessionPicked: (String) -> Unit = {},
 ) {
     val settingsRepository = koinInject<SettingsRepository>()
     val appSettings by settingsRepository.settings.collectAsStateWithLifecycle()
@@ -470,6 +755,7 @@ private fun SessionsListDetail(
     val select: (String?) -> Unit = {
         selected = it
         selectedServerId = activeServerId
+        if (it != null) onSessionPicked(it)
     }
     LaunchedEffect(selectSession) {
         if (selectSession == null) return@LaunchedEffect
@@ -511,11 +797,17 @@ private fun SessionsListDetail(
             val maxListWidth = (windowWidth - ChatMinWidth).coerceAtLeast(ListPaneMinWidth)
             // Applied at once on release; the saved value catches up through the settings flow.
             var fraction by remember(appSettings.listPaneFraction) { mutableStateOf(appSettings.listPaneFraction) }
-            val shownWidth = fraction?.let { (windowWidth * it).coerceIn(ListPaneMinWidth, maxListWidth) }
-                ?: (windowWidth * DEFAULT_LIST_PANE_FRACTION).coerceIn(ListPaneDefaultMinWidth, ListPaneDefaultMaxWidth)
+            val shownWidth = if (desktopFormFactor) {
+                // Fixed on desktop: resizing the window never resizes the list; it only
+                // hides it (full-screen chat) below the split width and brings it back above.
+                minOf(320.dp, maxListWidth)
+            } else {
+                fraction?.let { (windowWidth * it).coerceIn(ListPaneMinWidth, maxListWidth) }
+                    ?: (windowWidth * DEFAULT_LIST_PANE_FRACTION).coerceIn(ListPaneDefaultMinWidth, ListPaneDefaultMaxWidth)
+            }
             // With the list swipe, the chat's swipe hides and shows the list instead of the
             // handle's button, whatever the chat swipe choice; the handle is left only for resizing it.
-            val swipeToggles = appSettings.swipeShowsList(wide = true)
+            val swipeToggles = !desktopFormFactor && appSettings.swipeShowsList(wide = true)
             // Without the handle, or the chat swiping it, there is no way to bring a hidden list back.
             val hidden = listHidden && (appSettings.listPaneHandle || (swipeToggles && current != null))
             val target = if (hidden) 0.dp else shownWidth
@@ -621,7 +913,7 @@ private fun SessionsListDetail(
                 }
             }
             // Drawn over both panes so it can straddle the divider and still receive taps.
-            if (appSettings.listPaneHandle) ListPaneHandle(
+            if (appSettings.listPaneHandle && !desktopFormFactor) ListPaneHandle(
                 listHidden = hidden,
                 onToggle = { listHidden = !listHidden },
                 resizeOnly = swipeToggles,
@@ -655,6 +947,52 @@ private fun SessionsListDetail(
                         }
                     },
             )
+        }
+    }
+}
+
+/** The open-session tab bar shown on desktop above the chats (see the tab shortcuts). */
+@Composable
+private fun SessionTabBar(
+    tabs: List<String>,
+    titles: Map<String, String>,
+    activeId: String?,
+    onSelect: (String) -> Unit,
+    onClose: (String) -> Unit,
+) {
+    val c = OcTheme.colors
+    val closeLabel = stringResource(UiRes.string.oc_close)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(c.bgDeep)
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = OcSpacing.sm, vertical = OcSpacing.xs),
+        horizontalArrangement = Arrangement.spacedBy(OcSpacing.xs),
+    ) {
+        tabs.forEach { id ->
+            val active = id == activeId
+            Surface(
+                shape = RoundedCornerShape(OcRadius.md),
+                color = if (active) c.layer02 else c.bgBase,
+                border = BorderStroke(1.dp, c.borderBase),
+                modifier = Modifier.clickable { onSelect(id) },
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = titles[id] ?: id.take(8),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (active) c.textBase else c.textMuted,
+                        maxLines = 1,
+                        modifier = Modifier
+                            .widthIn(max = 180.dp)
+                            .padding(start = OcSpacing.sm, top = OcSpacing.xs, bottom = OcSpacing.xs),
+                    )
+                    IconButton(onClick = { onClose(id) }, modifier = Modifier.size(28.dp)) {
+                        Icon(Icons.Outlined.Close, contentDescription = closeLabel, modifier = Modifier.size(14.dp))
+                    }
+                }
+            }
         }
     }
 }

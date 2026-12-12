@@ -43,6 +43,8 @@ import platform.darwin.dispatch_async
 import platform.darwin.dispatch_get_global_queue
 import platform.darwin.dispatch_get_main_queue
 
+internal actual val qrScannerSupported: Boolean = true
+
 @Composable
 internal actual fun rememberCameraAccess(): CameraAccess {
     val hasCamera = remember { AVCaptureDevice.defaultDeviceWithMediaType(AVMediaTypeVideo) != null }

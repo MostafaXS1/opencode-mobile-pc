@@ -53,6 +53,7 @@ import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.material.icons.outlined.Settings
@@ -63,6 +64,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -143,6 +145,7 @@ import io.github.beppe2880.opencodemobile.core.ui.components.SessionMuteSheet
 import io.github.beppe2880.opencodemobile.core.ui.components.editable
 import io.github.beppe2880.opencodemobile.core.ui.components.exposeTestTags
 import io.github.beppe2880.opencodemobile.core.ui.platform.OcBackHandler
+import io.github.beppe2880.opencodemobile.core.ui.platform.desktopFormFactor
 import io.github.beppe2880.opencodemobile.core.ui.platform.sessionNotificationsSupported
 import io.github.beppe2880.opencodemobile.core.ui.resources.oc_cancel
 import io.github.beppe2880.opencodemobile.core.ui.resources.oc_close
@@ -203,6 +206,7 @@ import io.github.beppe2880.opencodemobile.feature.sessions.resources.sessions_ou
 import io.github.beppe2880.opencodemobile.feature.sessions.resources.sessions_pin
 import io.github.beppe2880.opencodemobile.feature.sessions.resources.sessions_pinned
 import io.github.beppe2880.opencodemobile.feature.sessions.resources.sessions_read
+import io.github.beppe2880.opencodemobile.feature.sessions.resources.sessions_refresh
 import io.github.beppe2880.opencodemobile.feature.sessions.resources.sessions_rename
 import io.github.beppe2880.opencodemobile.feature.sessions.resources.sessions_rename_label
 import io.github.beppe2880.opencodemobile.feature.sessions.resources.sessions_rename_title
@@ -360,19 +364,36 @@ fun SessionsScreen(
         floatingActionButton = {
             if (!state.selectionMode && (!state.isEmpty || state.query.isNotEmpty() || state.directoryFilter != null)) {
                 val newLabel = stringResource(Res.string.sessions_new)
-                ExtendedFloatingActionButton(
-                    onClick = { onEvent(SessionsEvent.StartNewSession) },
-                    // Material clears the semantics of the (animated) text: the icon names the button.
-                    icon = { Icon(Icons.Outlined.Add, contentDescription = newLabel) },
-                    text = { Text(newLabel) },
-                    containerColor = c.bgInverse,
-                    contentColor = c.textInverse,
-                    shape = RoundedCornerShape(OcRadius.lg),
-                    elevation = FloatingActionButtonDefaults.elevation(2.dp, 2.dp, 2.dp, 2.dp),
-                    modifier = Modifier
-                        .windowInsetsPadding(WindowInsets.navigationBars)
-                        .testTag("sessions_new_button"),
-                )
+                if (desktopFormFactor) {
+                    // Icon only and smaller: a mouse target needs no label or 56dp height.
+                    FloatingActionButton(
+                        onClick = { onEvent(SessionsEvent.StartNewSession) },
+                        containerColor = c.bgInverse,
+                        contentColor = c.textInverse,
+                        shape = RoundedCornerShape(OcRadius.lg),
+                        elevation = FloatingActionButtonDefaults.elevation(2.dp, 2.dp, 2.dp, 2.dp),
+                        modifier = Modifier
+                            .windowInsetsPadding(WindowInsets.navigationBars)
+                            .size(40.dp)
+                            .testTag("sessions_new_button"),
+                    ) {
+                        Icon(Icons.Outlined.Add, contentDescription = newLabel)
+                    }
+                } else {
+                    ExtendedFloatingActionButton(
+                        onClick = { onEvent(SessionsEvent.StartNewSession) },
+                        // Material clears the semantics of the (animated) text: the icon names the button.
+                        icon = { Icon(Icons.Outlined.Add, contentDescription = newLabel) },
+                        text = { Text(newLabel) },
+                        containerColor = c.bgInverse,
+                        contentColor = c.textInverse,
+                        shape = RoundedCornerShape(OcRadius.lg),
+                        elevation = FloatingActionButtonDefaults.elevation(2.dp, 2.dp, 2.dp, 2.dp),
+                        modifier = Modifier
+                            .windowInsetsPadding(WindowInsets.navigationBars)
+                            .testTag("sessions_new_button"),
+                    )
+                }
             }
         },
     ) { padding ->
@@ -514,6 +535,15 @@ private fun SessionsTopBar(
             )
         },
         actions = {
+            if (desktopFormFactor) {
+                // Pull-to-refresh has no touch-free equivalent: a plain button.
+                OcIconButton(
+                    icon = Icons.Outlined.Refresh,
+                    contentDescription = stringResource(Res.string.sessions_refresh),
+                    onClick = { onEvent(SessionsEvent.Refresh) },
+                    modifier = Modifier.testTag("sessions_refresh_button"),
+                )
+            }
             FilterAction(state) {
                 onLeaveSearch()
                 onEvent(SessionsEvent.OpenFilters)

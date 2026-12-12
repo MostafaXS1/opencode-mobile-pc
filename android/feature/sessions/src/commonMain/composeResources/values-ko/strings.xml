@@ -11,6 +11,7 @@
     <string name="sessions_projects_title">프로젝트</string>
     <string name="sessions_settings">설정</string>
     <string name="sessions_new">새 세션</string>
+    <string name="sessions_refresh">새로고침</string>
     <string name="sessions_today">오늘</string>
     <string name="sessions_yesterday">어제</string>
     <string name="sessions_this_week">이번 주</string>

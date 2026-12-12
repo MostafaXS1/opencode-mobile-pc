@@ -16,6 +16,9 @@ kotlin {
     }
     iosArm64()
     iosSimulatorArm64()
+    jvm("desktop") {
+        compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11) }
+    }
 
     sourceSets {
         commonMain.dependencies {
@@ -38,6 +41,11 @@ kotlin {
         androidMain.dependencies {
             implementation(libs.androidx.activity.compose)
             implementation(libs.androidx.core.ktx)
+        }
+        getByName("desktopMain").dependencies {
+            implementation(libs.jcefmaven)
+            // SwingPanel hosting the CEF browser component.
+            implementation(compose.desktop.currentOs)
         }
         getByName("androidHostTest").dependencies {
             implementation(project(":core:testing"))
