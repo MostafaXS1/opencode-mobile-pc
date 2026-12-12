@@ -55,6 +55,10 @@
     <string name="settings_refresh_slow">3초</string>
     <string name="settings_text_size">채팅 글자 크기</string>
     <string name="settings_text_size_sub">메시지와 도구 출력의 크기이며 시스템 글자 크기에 더해집니다</string>
+    <string name="settings_window_decorations">제목 표시줄과 창 테두리</string>
+    <string name="settings_window_decorations_sub">시스템의 제목 표시줄과 테두리, 또는 OpenCode 자체 테두리 사용 — 재시작 후 적용</string>
+    <string name="settings_window_decorations_system">시스템</string>
+    <string name="settings_window_decorations_custom">OpenCode</string>
     <string name="settings_opencode_theme">OpenCode 테마</string>
     <string name="settings_opencode_theme_sub">OpenCode 터미널 앱 테마의 색상. 앱 전체와 답변의 마크다운에 적용됩니다</string>
     <string name="settings_opencode_theme_none">없음</string>

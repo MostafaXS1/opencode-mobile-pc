@@ -55,6 +55,10 @@
     <string name="settings_refresh_slow">3 ث</string>
     <string name="settings_text_size">حجم نص الدردشة</string>
     <string name="settings_text_size_sub">حجم الرسائل ومخرجات الأدوات، إضافةً إلى حجم النظام</string>
+    <string name="settings_window_decorations">شريط العنوان وإطار النافذة</string>
+    <string name="settings_window_decorations_sub">استخدم شريط عنوان النظام وحدوده، أو حدود OpenCode الخاصة — يُطبق بعد إعادة التشغيل</string>
+    <string name="settings_window_decorations_system">النظام</string>
+    <string name="settings_window_decorations_custom">OpenCode</string>
     <string name="settings_opencode_theme">ثيم OpenCode</string>
     <string name="settings_opencode_theme_sub">ألوان ثيم من تطبيق OpenCode الطرفي، للتطبيق بأكمله ولنص Markdown في الردود</string>
     <string name="settings_opencode_theme_none">لا شيء</string>

@@ -55,6 +55,10 @@
     <string name="settings_refresh_slow">3秒</string>
     <string name="settings_text_size">チャットの文字サイズ</string>
     <string name="settings_text_size_sub">メッセージとツール出力の大きさ。システムの文字サイズに加えて適用されます</string>
+    <string name="settings_window_decorations">タイトルバーとウィンドウ枠</string>
+    <string name="settings_window_decorations_sub">システムのタイトルバーと境界線、または OpenCode 独自のものを使用 — 再起動後に適用</string>
+    <string name="settings_window_decorations_system">システム</string>
+    <string name="settings_window_decorations_custom">OpenCode</string>
     <string name="settings_opencode_theme">OpenCodeのテーマ</string>
     <string name="settings_opencode_theme_sub">OpenCodeのターミナルアプリのテーマの配色。アプリ全体と回答内のマークダウンに適用されます</string>
     <string name="settings_opencode_theme_none">なし</string>

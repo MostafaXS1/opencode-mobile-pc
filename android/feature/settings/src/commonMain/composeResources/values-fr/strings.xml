@@ -55,6 +55,10 @@
     <string name="settings_refresh_slow">3 s</string>
     <string name="settings_text_size">Taille du texte du chat</string>
     <string name="settings_text_size_sub">Taille des messages et de la sortie des outils, en plus de la taille système</string>
+    <string name="settings_window_decorations">Barre de titre et cadre de fenêtre</string>
+    <string name="settings_window_decorations_sub">Utilisez la barre de titre et les bordures du système, ou celles d'OpenCode — s'applique après le redémarrage</string>
+    <string name="settings_window_decorations_system">Système</string>
+    <string name="settings_window_decorations_custom">OpenCode</string>
     <string name="settings_opencode_theme">Thème OpenCode</string>
     <string name="settings_opencode_theme_sub">Couleurs d’un thème de l’application terminal OpenCode, pour toute l’application et le markdown des réponses</string>
     <string name="settings_opencode_theme_none">Aucun</string>

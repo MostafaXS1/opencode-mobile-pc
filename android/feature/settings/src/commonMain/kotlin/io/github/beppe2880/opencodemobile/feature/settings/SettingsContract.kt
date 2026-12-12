@@ -162,6 +162,7 @@ sealed interface SettingsEvent {
     data class KeepLiveStepsOpenChanged(val enabled: Boolean) : SettingsEvent
     data class ChatTextScaleChanged(val scale: Float) : SettingsEvent
     data class ChatWidthChanged(val width: ChatWidth) : SettingsEvent
+    data class CustomWindowDecorationsChanged(val enabled: Boolean) : SettingsEvent
 
     /** The OpenCode theme picked by its id; null for none (the app's own colors). */
     data class OpenCodeThemeChanged(val id: String?) : SettingsEvent

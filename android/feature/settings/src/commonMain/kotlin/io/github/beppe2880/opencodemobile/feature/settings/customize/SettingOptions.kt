@@ -18,6 +18,7 @@ enum class SettingOption(val fields: List<String>, val requires: SettingOption? 
     Theme(listOf("theme")),
     OpenCodeTheme(listOf("openCodeTheme")),
     TextSize(listOf("chatTextScale")),
+    WindowDecorations(listOf("customWindowDecorations")),
     HeaderLine(listOf("chatHeaderLine")),
     HeaderStyle(listOf("chatHeaderStyle")),
     HeaderOpens(listOf("headerOpens")),
@@ -113,7 +114,7 @@ internal val UNLISTED_FIELDS = setOf("notificationsIntroShown", "showEditMarks",
 /** Every option of this part of a preview, applying or not. */
 val SettingsPart.options: List<SettingOption>
     get() = when (this) {
-        SettingsPart.Theme -> listOf(SettingOption.Theme, SettingOption.OpenCodeTheme)
+        SettingsPart.Theme -> listOf(SettingOption.Theme, SettingOption.OpenCodeTheme, SettingOption.WindowDecorations)
         // The theme also colors the markdown of answers.
         SettingsPart.TextSize -> listOf(SettingOption.TextSize, SettingOption.OpenCodeTheme)
         SettingsPart.Header -> listOf(SettingOption.HeaderLine, SettingOption.HeaderStyle, SettingOption.HeaderOpens)
@@ -247,6 +248,7 @@ fun SettingOption.appliesTo(settings: AppSettings, notificationsOn: Boolean = se
 internal val SettingOption.searchKeywords: List<String>
     get() = when (this) {
         SettingOption.OpenCodeTheme -> listOf("theme", "colors", "opencode", "markdown")
+        SettingOption.WindowDecorations -> listOf("window", "title bar", "titlebar", "frame", "border", "chrome", "decorations")
         SettingOption.ToolMediaSize -> listOf("screenshot", "image", "picture", "preview")
         SettingOption.AttachedImageSize -> listOf("attachment", "image", "picture", "photo", "screenshot", "thumbnail", "size")
         SettingOption.CloseModelPickerOnSelect -> listOf("model", "picker", "reasoning", "default", "close")
@@ -303,14 +305,19 @@ val DESKTOP_HIDDEN_OPTIONS: List<SettingOption> = VOICE_OPTIONS + APP_LOCK_OPTIO
     SettingOption.ListSwipe,
 )
 
+/** Options that only exist on a desktop window (there is no window to decorate on a phone). */
+val DESKTOP_ONLY_OPTIONS: List<SettingOption> = listOf(SettingOption.WindowDecorations)
+
 /**
  * Whether the option can be shown on this device: it exists on this platform ([supported]), the
- * large screen ones where the app can get a wide window, those about folding on foldables, and
- * none of the touchscreen ones ([DESKTOP_HIDDEN_OPTIONS]) on a desktop window.
+ * large screen ones where the app can get a wide window, those about folding on foldables, none
+ * of the touchscreen ones ([DESKTOP_HIDDEN_OPTIONS]) on a desktop window, and the
+ * [DESKTOP_ONLY_OPTIONS] only there.
  */
 fun SettingOption.availableOn(screen: ScreenCapabilities): Boolean {
     if (!supported) return false
     if (screen.desktop && this in DESKTOP_HIDDEN_OPTIONS) return false
+    if (!screen.desktop && this in DESKTOP_ONLY_OPTIONS) return false
     return when (this) {
         in FOLDING_OPTIONS -> screen.foldable
         in LARGE_SCREEN_OPTIONS -> screen.largeScreen

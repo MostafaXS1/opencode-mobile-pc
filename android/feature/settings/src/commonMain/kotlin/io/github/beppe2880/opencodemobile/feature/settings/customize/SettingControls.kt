@@ -264,6 +264,10 @@ import io.github.beppe2880.opencodemobile.feature.settings.resources.settings_vo
 import io.github.beppe2880.opencodemobile.feature.settings.resources.settings_voice_style_waveform_sub
 import io.github.beppe2880.opencodemobile.feature.settings.resources.settings_whats_new_button
 import io.github.beppe2880.opencodemobile.feature.settings.resources.settings_whats_new_button_sub
+import io.github.beppe2880.opencodemobile.feature.settings.resources.settings_window_decorations
+import io.github.beppe2880.opencodemobile.feature.settings.resources.settings_window_decorations_custom
+import io.github.beppe2880.opencodemobile.feature.settings.resources.settings_window_decorations_sub
+import io.github.beppe2880.opencodemobile.feature.settings.resources.settings_window_decorations_system
 import io.github.beppe2880.opencodemobile.feature.settings.update.LocalUpdateCheck
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -274,6 +278,7 @@ internal val SettingOption.titleRes: StringResource
     get() = when (this) {
         SettingOption.Theme -> Res.string.settings_theme
         SettingOption.TextSize -> Res.string.settings_text_size
+        SettingOption.WindowDecorations -> Res.string.settings_window_decorations
         SettingOption.OpenCodeTheme -> Res.string.settings_opencode_theme
         SettingOption.HeaderLine -> Res.string.settings_header_line
         SettingOption.HeaderStyle -> Res.string.settings_header_style
@@ -352,6 +357,7 @@ internal val SettingOption.descriptionRes: StringResource
     get() = when (this) {
         SettingOption.Theme -> Res.string.settings_theme_sub
         SettingOption.TextSize -> Res.string.settings_text_size_sub
+        SettingOption.WindowDecorations -> Res.string.settings_window_decorations_sub
         SettingOption.OpenCodeTheme -> Res.string.settings_opencode_theme_sub
         SettingOption.HeaderLine -> Res.string.settings_header_line_all_sub
         SettingOption.HeaderStyle -> Res.string.settings_header_style_icons_sub
@@ -466,6 +472,16 @@ internal fun SettingOptionControl(option: SettingOption, state: SettingsState, o
             onSelect = { onEvent(SettingsEvent.ChatWidthChanged(it)) },
         )
         SettingOption.OpenCodeTheme -> OpenCodeThemeControl(title, subtitle, settings.openCodeTheme, onEvent, modifier)
+        SettingOption.WindowDecorations -> ChoiceRow(
+            title = title,
+            subtitle = subtitle,
+            choices = listOf(
+                OcSegment(false, stringResource(Res.string.settings_window_decorations_system), "settings_window_decorations_system"),
+                OcSegment(true, stringResource(Res.string.settings_window_decorations_custom), "settings_window_decorations_custom"),
+            ),
+            selected = settings.customWindowDecorations,
+            onSelect = { onEvent(SettingsEvent.CustomWindowDecorationsChanged(it)) },
+        )
         SettingOption.HeaderLine -> ChoiceRow(
             title = title,
             subtitle = stringResource(
@@ -912,6 +928,7 @@ private val SettingOption.tag: String
         SettingOption.FoldOpenChat -> "fold_open_chat"
         SettingOption.ListSwipe -> "list_swipe"
         SettingOption.ChatWidth -> "chat_width"
+        SettingOption.WindowDecorations -> "window_decorations"
         SettingOption.TerminalKeyboard -> "terminal_keyboard"
         SettingOption.TerminalFullscreen -> "terminal_fullscreen"
         SettingOption.Notifications -> "notifications"

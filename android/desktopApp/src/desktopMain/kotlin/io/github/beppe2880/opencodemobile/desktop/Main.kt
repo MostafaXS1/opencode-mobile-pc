@@ -1,25 +1,56 @@
 package io.github.beppe2880.opencodemobile.desktop
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.WindowDecoration
+import androidx.compose.ui.window.WindowPlacement
+import androidx.compose.ui.window.WindowState
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import io.github.beppe2880.opencodemobile.OpenCodeApp
@@ -27,7 +58,10 @@ import io.github.beppe2880.opencodemobile.api.OpenCodeApiVersion
 import io.github.beppe2880.opencodemobile.core.data.di.dataModule
 import io.github.beppe2880.opencodemobile.core.domain.NoUpdateInstaller
 import io.github.beppe2880.opencodemobile.core.domain.ServerRepository
+import io.github.beppe2880.opencodemobile.core.domain.SettingsRepository
 import io.github.beppe2880.opencodemobile.core.domain.UpdateInstaller
+import io.github.beppe2880.opencodemobile.core.ui.theme.OcTheme
+import io.github.beppe2880.opencodemobile.core.ui.theme.isDark
 import io.github.beppe2880.opencodemobile.feature.settings.AppInfo
 import io.github.beppe2880.opencodemobile.feature.settings.update.UpdateTarget
 import io.github.beppe2880.opencodemobile.sharedModule
@@ -38,7 +72,9 @@ import java.awt.Component
 import java.awt.Dimension
 import java.awt.KeyEventDispatcher
 import java.awt.KeyboardFocusManager
+import java.awt.Point
 import java.awt.event.KeyEvent
+import kotlin.math.roundToInt
 
 /** Desktop updates do not download themselves yet: the notice only links the release notes. */
 private val desktopUpdateModule = module { single<UpdateInstaller> { NoUpdateInstaller } }
@@ -67,6 +103,7 @@ private fun cefHasFocus(): Boolean {
  * this machine ([LocalOpencodeConnector]); Linux packaging (AppImage included) is
  * `build-appimage.sh`.
  */
+@OptIn(ExperimentalComposeUiApi::class)
 fun main() {
     val version = System.getProperty("opencodeMobile.version") ?: "dev"
     val appInfo = AppInfo(
@@ -76,8 +113,12 @@ fun main() {
     )
     val koin = startKoin { modules(dataModule, sharedModule(appInfo), desktopUpdateModule) }.koin
     val servers = koin.get<ServerRepository>()
+    val settingsRepository = koin.get<SettingsRepository>()
 
     application {
+        // The custom title bar lives outside OpenCodeApp's theme scope, so it repeats the
+        // same inputs here to take the app's colors (see OpenCodeApp).
+        val appSettings by settingsRepository.settings.collectAsState()
         val windowState = rememberWindowState(width = 1280.dp, height = 800.dp)
         // Null until the local-OpenCode attempt finished (connected or gave up).
         var ready by remember { mutableStateOf(false) }
@@ -104,11 +145,26 @@ fun main() {
                 bytes?.let { androidx.compose.ui.graphics.painter.BitmapPainter(Image.makeFromEncoded(it).toComposeImageBitmap()) }
             }.getOrNull()
         }
+        // The settings store's own JVM preferences node (see PlatformDataModule): whether
+        // the window carries the system's decorations is decided once at launch, so the
+        // setting applies after a restart.
+        val customDecorations = remember {
+            runCatching {
+                java.util.prefs.Preferences.userRoot().node("opencode-mobile/settings")
+                    .getBoolean("custom_window_decorations", false)
+            }.getOrDefault(false)
+        }
         Window(
             onCloseRequest = ::exitApplication,
             title = "OpenCode",
             icon = windowIcon,
             state = windowState,
+            decoration = if (customDecorations) {
+                // Undecorated, but with the platform's own built-in resize strips.
+                WindowDecoration.Undecorated(resizerThickness = 6.dp)
+            } else {
+                WindowDecoration.SystemDefault
+            },
         ) {
             LaunchedEffect(Unit) { window.minimumSize = Dimension(960, 620) }
             // Ctrl+plus/minus/0 zoom and Ctrl+Q quit, whatever holds Compose focus: key
@@ -150,18 +206,137 @@ fun main() {
                 CompositionLocalProvider(
                     LocalDensity provides Density(density.density * densityScale, density.fontScale),
                 ) {
-                    if (ready) {
-                        OpenCodeApp()
-                    } else {
-                        Box(
-                            modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            CircularProgressIndicator()
+                    Column(Modifier.fillMaxSize()) {
+                        if (customDecorations) {
+                            OcTheme(darkTheme = appSettings.theme.isDark(), openCodeTheme = appSettings.openCodeTheme) {
+                                WindowTitleBar(window, windowState, windowIcon) { exitApplication() }
+                            }
+                        }
+                        Box(Modifier.weight(1f)) {
+                            if (ready) {
+                                OpenCodeApp()
+                            } else {
+                                Box(
+                                    modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    CircularProgressIndicator()
+                                }
+                            }
+                        }
+                    }
+                    if (customDecorations) {
+                        // The app's own frame: a hairline border (the resize strips come
+                        // built into WindowDecoration.Undecorated above).
+                        OcTheme(darkTheme = appSettings.theme.isDark(), openCodeTheme = appSettings.openCodeTheme) {
+                            Box(Modifier.fillMaxSize().border(1.dp, OcTheme.colors.borderBase))
                         }
                     }
                 }
             }
         }
+    }
+}
+
+/**
+ * The app's own title bar (Settings → Appearance → Title bar and window frame): drag to move
+ * the window, double-click to maximize or restore, with minimize, maximize and close buttons.
+ * Labels stay in English like the window title — this module has no strings of its own.
+ */
+@Composable
+private fun WindowTitleBar(window: java.awt.Window, state: WindowState, icon: Painter?, onClose: () -> Unit) {
+    val colors = OcTheme.colors
+    val maximized = state.placement == WindowPlacement.Maximized
+    fun toggleMaximized() {
+        state.placement = if (maximized) WindowPlacement.Floating else WindowPlacement.Maximized
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(40.dp)
+            .background(colors.bgDeep)
+            .pointerInput(window) {
+                detectDragGestures { change, dragAmount ->
+                    change.consume()
+                    val location = window.location
+                    window.location = Point(
+                        location.x + dragAmount.x.roundToInt(),
+                        location.y + dragAmount.y.roundToInt(),
+                    )
+                }
+            }
+            .pointerInput(state) {
+                detectTapGestures(onDoubleTap = { toggleMaximized() })
+            }
+            .padding(start = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (icon != null) {
+            Image(icon, contentDescription = null, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(8.dp))
+        }
+        Text(
+            text = "OpenCode",
+            style = MaterialTheme.typography.titleSmall,
+            color = colors.textBase,
+        )
+        Spacer(Modifier.weight(1f))
+        TitleBarButton(label = "Minimize", onClick = { state.isMinimized = true }) {
+            Box(Modifier.width(11.dp).height(1.5.dp).background(colors.textBase))
+        }
+        TitleBarButton(
+            label = if (maximized) "Restore" else "Maximize",
+            onClick = { toggleMaximized() },
+        ) {
+            if (maximized) {
+                Box(Modifier.size(14.dp)) {
+                    Box(
+                        Modifier.size(9.dp).align(Alignment.BottomStart).border(1.5.dp, colors.textBase),
+                    )
+                    Box(
+                        Modifier.size(9.dp).align(Alignment.TopEnd).background(colors.bgDeep).border(1.5.dp, colors.textBase),
+                    )
+                }
+            } else {
+                Box(Modifier.size(10.dp).border(1.5.dp, colors.textBase))
+            }
+        }
+        TitleBarButton(label = "Close", onClick = onClose, danger = true) { hovered ->
+            Icon(
+                Icons.Filled.Close,
+                contentDescription = null,
+                tint = if (hovered) Color.White else colors.textBase,
+                modifier = Modifier.size(16.dp),
+            )
+        }
+    }
+}
+
+/** One caption button of [WindowTitleBar]: 46×40dp, hover highlight, red for Close. */
+@Composable
+private fun TitleBarButton(
+    label: String,
+    onClick: () -> Unit,
+    danger: Boolean = false,
+    content: @Composable (hovered: Boolean) -> Unit,
+) {
+    val colors = OcTheme.colors
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    Box(
+        modifier = Modifier
+            .size(width = 46.dp, height = 40.dp)
+            .background(
+                when {
+                    hovered && danger -> colors.danger.bg
+                    hovered -> colors.layer04
+                    else -> Color.Transparent
+                },
+            )
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        content(hovered)
     }
 }

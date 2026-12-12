@@ -52,7 +52,10 @@ class SettingsCategoriesTest {
 
     @Test
     fun theCategoriesTheIssueAskedFor() {
-        assertEquals(listOf(SettingOption.Theme, SettingOption.OpenCodeTheme, SettingOption.TextSize), SettingsArea.Appearance.options)
+        assertEquals(
+            listOf(SettingOption.Theme, SettingOption.OpenCodeTheme, SettingOption.TextSize, SettingOption.WindowDecorations),
+            SettingsArea.Appearance.options,
+        )
         // The list beside the chat moved from Appearance to its own category, in three groups.
         assertEquals(LARGE_SCREEN_OPTIONS, SettingsArea.LargeScreens.options)
         assertEquals(
@@ -173,7 +176,11 @@ class SettingsCategoriesTest {
         assertTrue(largeScreenOptions(AppSettings(), ScreenCapabilities.Phone).isEmpty())
         assertTrue(LARGE_SCREEN_OPTIONS.none { it.availableOn(ScreenCapabilities.Phone) })
         // The other options do not depend on the screen.
-        assertTrue(SettingOption.entries.filter { it !in LARGE_SCREEN_OPTIONS }.all { it.availableOn(ScreenCapabilities.Phone) == it.supported })
+        // The desktop-only window decorations are off a phone too; everything else is.
+        assertTrue(
+            SettingOption.entries.filter { it !in LARGE_SCREEN_OPTIONS && it !in DESKTOP_ONLY_OPTIONS }
+                .all { it.availableOn(ScreenCapabilities.Phone) == it.supported },
+        )
     }
 
     private fun largeScreenOptions(settings: AppSettings, screen: ScreenCapabilities) =
@@ -186,6 +193,8 @@ class SettingsCategoriesTest {
         // desktop equivalent; the list keeps its drag handle and its fixed width instead.
         assertTrue(DESKTOP_HIDDEN_OPTIONS.none { it.availableOn(desktop) })
         assertTrue(SettingOption.SplitView.availableOn(desktop))
+        assertTrue(SettingOption.WindowDecorations.availableOn(desktop))
+        assertTrue(!SettingOption.WindowDecorations.availableOn(ScreenCapabilities.Tablet))
         assertTrue(SettingOption.ChatWidth.availableOn(desktop))
         assertTrue(SettingOption.ListHandle.availableOn(desktop))
         val areas = visibleAreas(notifications = false, screen = desktop, sharing = false)

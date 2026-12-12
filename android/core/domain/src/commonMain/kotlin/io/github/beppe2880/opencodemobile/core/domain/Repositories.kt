@@ -760,6 +760,8 @@ data class AppSettings(
     val listPaneFraction: Float? = null,
     /** How wide the chat column grows on a wide window (see [ChatWidth]). */
     val chatWidth: ChatWidth = ChatWidth.Standard,
+    /** Desktop only: the app's own title bar and window frame instead of the system's. */
+    val customWindowDecorations: Boolean = false,
     /** With [splitView]: a handle on the divider hides the list or resizes it by dragging. */
     val listPaneHandle: Boolean = true,
     /**

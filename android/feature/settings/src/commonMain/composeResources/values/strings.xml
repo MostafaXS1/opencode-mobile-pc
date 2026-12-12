@@ -57,6 +57,10 @@
     <string name="settings_refresh_slow">3 s</string>
     <string name="settings_text_size">Chat text size</string>
     <string name="settings_text_size_sub">Size of messages and tool output, on top of the system size</string>
+    <string name="settings_window_decorations">Title bar and window frame</string>
+    <string name="settings_window_decorations_sub">Use the system's title bar and borders, or OpenCode's own — applies after restart</string>
+    <string name="settings_window_decorations_system">System</string>
+    <string name="settings_window_decorations_custom">OpenCode</string>
     <string name="settings_opencode_theme">OpenCode theme</string>
     <string name="settings_opencode_theme_sub">Colors of a theme of the OpenCode terminal app, for the whole app and the markdown in answers</string>
     <string name="settings_opencode_theme_none">None</string>

@@ -33,6 +33,7 @@ internal fun AppSettings.updatedBy(event: SettingsEvent): AppSettings? = when (e
     is SettingsEvent.KeepLiveStepsOpenChanged -> copy(keepLiveStepsOpen = event.enabled)
     is SettingsEvent.ChatTextScaleChanged -> copy(chatTextScale = event.scale)
     is SettingsEvent.ChatWidthChanged -> copy(chatWidth = event.width)
+    is SettingsEvent.CustomWindowDecorationsChanged -> copy(customWindowDecorations = event.enabled)
     is SettingsEvent.OpenCodeThemeChanged -> copy(openCodeTheme = event.id)
     is SettingsEvent.ShowCostChanged -> copy(showCost = event.enabled)
     is SettingsEvent.ChatHeaderLineChanged -> copy(chatHeaderLine = event.line)

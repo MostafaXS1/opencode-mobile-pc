@@ -25,6 +25,7 @@ kotlin {
             implementation(project(":feature:settings"))
             implementation(compose.desktop.currentOs)
             implementation(libs.compose.material3)
+            implementation(libs.compose.material.icons.extended)
             implementation(libs.koin.core)
         }
     }

@@ -80,6 +80,7 @@ internal class PreferencesSettingsRepository(
         prefs.putBoolean(KEY_SHOW_COST, next.showCost)
         prefs.putString(KEY_HEADER_LINE, next.chatHeaderLine.name)
         prefs.putString(KEY_CHAT_WIDTH, next.chatWidth.name)
+        prefs.putBoolean(KEY_CUSTOM_WINDOW_DECORATIONS, next.customWindowDecorations)
         prefs.putString(KEY_HEADER_OPENS, next.headerOpens.name)
         prefs.putString(KEY_HEADER_STYLE, next.chatHeaderStyle.name)
         prefs.putString(KEY_CHAT_SWIPE, next.chatSwipe.name)
@@ -180,6 +181,7 @@ internal class PreferencesSettingsRepository(
             showCost = prefs.getBoolean(KEY_SHOW_COST, defaults.showCost),
             chatHeaderLine = ChatHeaderLine.entries.firstOrNull { it.name == prefs.getStringOrNull(KEY_HEADER_LINE) } ?: defaults.chatHeaderLine,
             chatWidth = ChatWidth.entries.firstOrNull { it.name == prefs.getStringOrNull(KEY_CHAT_WIDTH) } ?: defaults.chatWidth,
+            customWindowDecorations = prefs.getBoolean(KEY_CUSTOM_WINDOW_DECORATIONS, defaults.customWindowDecorations),
             chatHeaderStyle = ChatHeaderStyle.entries.firstOrNull { it.name == prefs.getStringOrNull(KEY_HEADER_STYLE) } ?: defaults.chatHeaderStyle,
             headerOpens = HEADER_OPENS_CHOICES.firstOrNull { it.name == prefs.getStringOrNull(KEY_HEADER_OPENS) } ?: defaults.headerOpens,
             chatSwipe = ChatSwipe.entries.firstOrNull { it.name == prefs.getStringOrNull(KEY_CHAT_SWIPE) }
@@ -296,6 +298,7 @@ internal class PreferencesSettingsRepository(
         const val KEY_SHOW_COST = "show_cost"
         const val KEY_HEADER_LINE = "chat_header_line"
         const val KEY_CHAT_WIDTH = "chat_width"
+        const val KEY_CUSTOM_WINDOW_DECORATIONS = "custom_window_decorations"
         const val KEY_HEADER_OPENS = "chat_header_opens"
         const val KEY_HEADER_STYLE = "chat_header_style"
 
