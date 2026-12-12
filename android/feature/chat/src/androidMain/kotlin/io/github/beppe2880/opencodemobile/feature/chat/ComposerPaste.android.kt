@@ -23,6 +23,9 @@ import kotlinx.coroutines.withContext
 @Composable
 internal actual fun rememberPasteImageAction(onRead: (AttachmentReadResult) -> Unit): (() -> Unit)? = null
 
+/** Ctrl+V image paste is a desktop keyboard shortcut; Android paste comes through the content receiver. */
+internal actual fun hasClipboardImage(): Boolean = false
+
 @Composable
 internal actual fun rememberClipboardImageOffer(onRead: (AttachmentReadResult) -> Unit): ClipboardImageOffer {
     val context = LocalContext.current

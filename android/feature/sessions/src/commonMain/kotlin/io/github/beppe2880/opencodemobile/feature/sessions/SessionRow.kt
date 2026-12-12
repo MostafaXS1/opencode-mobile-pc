@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
@@ -17,11 +18,18 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.Circle
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.MarkEmailRead
+import androidx.compose.material.icons.outlined.MarkEmailUnread
 import androidx.compose.material.icons.outlined.NotificationsOff
+import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.outlined.Unarchive
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SwipeToDismissBox
@@ -37,6 +45,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
@@ -48,6 +57,7 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import io.github.beppe2880.opencodemobile.core.domain.RunningWork
 import io.github.beppe2880.opencodemobile.core.domain.Session
@@ -81,6 +91,7 @@ import io.github.beppe2880.opencodemobile.feature.sessions.resources.sessions_wa
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.roundToInt
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -143,6 +154,7 @@ internal fun SessionRow(
     // instead of after a long press. Delete always applies, so outside selection mode there
     // is always a menu.
     var contextMenuOpen by remember { mutableStateOf(false) }
+    var menuOffset by remember { mutableStateOf(Offset.Zero) }
     val hasContextMenu = !selectionMode
     val readLabel = stringResource(
         if (session.isUnread || markedUnread) Res.string.sessions_mark_read else Res.string.sessions_mark_unread,
@@ -185,6 +197,7 @@ internal fun SessionRow(
                                         val event = awaitPointerEvent()
                                         val change = event.changes.firstOrNull() ?: continue
                                         if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
+                                            menuOffset = change.position
                                             contextMenuOpen = true
                                             change.consume()
                                         }
@@ -308,55 +321,88 @@ internal fun SessionRow(
                 }
             }
             if (hasContextMenu) {
-                DropdownMenu(expanded = contextMenuOpen, onDismissRequest = { contextMenuOpen = false }) {
-                    onTogglePin?.let { toggle ->
+                // Anchored at the cursor, like a native context menu.
+                Box(
+                    Modifier.offset {
+                        IntOffset(menuOffset.x.roundToInt(), menuOffset.y.roundToInt())
+                    },
+                ) {
+                    DropdownMenu(expanded = contextMenuOpen, onDismissRequest = { contextMenuOpen = false }) {
+                        onTogglePin?.let { toggle ->
+                            DropdownMenuItem(
+                                text = { Text(pinLabel, style = MaterialTheme.typography.titleSmall) },
+                                leadingIcon = {
+                                    Icon(Icons.Outlined.PushPin, null, tint = c.iconBase, modifier = Modifier.size(18.dp))
+                                },
+                                onClick = {
+                                    contextMenuOpen = false
+                                    toggle()
+                                },
+                                modifier = Modifier.testTag("session_context_pin_${session.id}"),
+                            )
+                        }
+                        onToggleRead?.let { toggle ->
+                            DropdownMenuItem(
+                                text = { Text(readLabel, style = MaterialTheme.typography.titleSmall) },
+                                leadingIcon = {
+                                    Icon(
+                                        if (session.isUnread || markedUnread) Icons.Outlined.MarkEmailRead else Icons.Outlined.MarkEmailUnread,
+                                        null,
+                                        tint = c.iconBase,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                },
+                                onClick = {
+                                    contextMenuOpen = false
+                                    toggle()
+                                },
+                                modifier = Modifier.testTag("session_context_read_${session.id}"),
+                            )
+                        }
+                        onRename?.let { rename ->
+                            DropdownMenuItem(
+                                text = { Text(renameLabel, style = MaterialTheme.typography.titleSmall) },
+                                leadingIcon = {
+                                    Icon(Icons.Outlined.Edit, null, tint = c.iconBase, modifier = Modifier.size(18.dp))
+                                },
+                                onClick = {
+                                    contextMenuOpen = false
+                                    rename()
+                                },
+                                modifier = Modifier.testTag("session_context_rename_${session.id}"),
+                            )
+                        }
+                        onToggleArchive?.let { toggle ->
+                            DropdownMenuItem(
+                                text = { Text(archiveLabel, style = MaterialTheme.typography.titleSmall) },
+                                leadingIcon = {
+                                    Icon(
+                                        if (session.archivedAt != null) Icons.Outlined.Unarchive else Icons.Outlined.Archive,
+                                        null,
+                                        tint = c.iconBase,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                },
+                                onClick = {
+                                    contextMenuOpen = false
+                                    toggle()
+                                },
+                                modifier = Modifier.testTag("session_context_archive_${session.id}"),
+                            )
+                        }
+                        HorizontalDivider()
                         DropdownMenuItem(
-                            text = { Text(pinLabel) },
+                            text = { Text(deleteLabel, style = MaterialTheme.typography.titleSmall, color = c.danger.fg) },
+                            leadingIcon = {
+                                Icon(Icons.Outlined.Delete, null, tint = c.danger.fg, modifier = Modifier.size(18.dp))
+                            },
                             onClick = {
                                 contextMenuOpen = false
-                                toggle()
+                                onSwipeDelete()
                             },
-                            modifier = Modifier.testTag("session_context_pin_${session.id}"),
+                            modifier = Modifier.testTag("session_context_delete_${session.id}"),
                         )
                     }
-                    onToggleRead?.let { toggle ->
-                        DropdownMenuItem(
-                            text = { Text(readLabel) },
-                            onClick = {
-                                contextMenuOpen = false
-                                toggle()
-                            },
-                            modifier = Modifier.testTag("session_context_read_${session.id}"),
-                        )
-                    }
-                    onRename?.let { rename ->
-                        DropdownMenuItem(
-                            text = { Text(renameLabel) },
-                            onClick = {
-                                contextMenuOpen = false
-                                rename()
-                            },
-                            modifier = Modifier.testTag("session_context_rename_${session.id}"),
-                        )
-                    }
-                    onToggleArchive?.let { toggle ->
-                        DropdownMenuItem(
-                            text = { Text(archiveLabel) },
-                            onClick = {
-                                contextMenuOpen = false
-                                toggle()
-                            },
-                            modifier = Modifier.testTag("session_context_archive_${session.id}"),
-                        )
-                    }
-                    DropdownMenuItem(
-                        text = { Text(deleteLabel, color = c.danger.fg) },
-                        onClick = {
-                            contextMenuOpen = false
-                            onSwipeDelete()
-                        },
-                        modifier = Modifier.testTag("session_context_delete_${session.id}"),
-                    )
                 }
             }
         }

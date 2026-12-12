@@ -65,7 +65,7 @@ fun OcBottomSheet(
                 // The mobile sheet gets its breathing room from the drag handle area; a
                 // centered popup needs the padding inside instead.
                 Column(
-                    modifier = Modifier.padding(horizontal = OcSpacing.lg, vertical = OcSpacing.xl),
+                    modifier = Modifier.padding(horizontal = OcSpacing.md, vertical = OcSpacing.lg),
                     content = content,
                 )
             }

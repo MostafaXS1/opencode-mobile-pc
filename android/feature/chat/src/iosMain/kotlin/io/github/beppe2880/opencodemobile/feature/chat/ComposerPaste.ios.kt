@@ -44,6 +44,8 @@ private val IMAGE_TYPES = listOf(
  * [AttachmentEncoder], so a pasted PNG or WebP goes through the same pass-through and
  * downscale rules as the photo and file pickers instead of being re-encoded to JPEG first.
  */
+internal actual fun hasClipboardImage(): Boolean = UIPasteboard.generalPasteboard.hasImages
+
 @Composable
 internal actual fun rememberPasteImageAction(onRead: (AttachmentReadResult) -> Unit): (() -> Unit)? {
     val scope = rememberCoroutineScope()

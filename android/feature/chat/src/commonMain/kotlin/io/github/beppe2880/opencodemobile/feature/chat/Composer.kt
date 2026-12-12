@@ -122,6 +122,7 @@ import io.github.beppe2880.opencodemobile.core.ui.components.OcSpinner
 import io.github.beppe2880.opencodemobile.core.ui.components.OcStatusDot
 import io.github.beppe2880.opencodemobile.core.ui.components.editable
 import io.github.beppe2880.opencodemobile.core.ui.components.exposeTestTags
+import io.github.beppe2880.opencodemobile.core.ui.platform.desktopFormFactor
 import io.github.beppe2880.opencodemobile.core.ui.theme.OcRadius
 import io.github.beppe2880.opencodemobile.core.ui.theme.OcSpacing
 import io.github.beppe2880.opencodemobile.core.ui.theme.OcTheme
@@ -354,6 +355,14 @@ internal fun Composer(
                                 if (event.key == Key.ShiftLeft || event.key == Key.ShiftRight) {
                                     shiftHeld = event.type == KeyEventType.KeyDown
                                     false
+                                } else if (desktopFormFactor && onPaste != null &&
+                                    event.type == KeyEventType.KeyDown && event.key == Key.V &&
+                                    event.isCtrlPressed && hasClipboardImage()
+                                ) {
+                                    // Ctrl+V with an image on the clipboard attaches it; a text
+                                    // clipboard falls through and pastes the text as usual.
+                                    onPaste()
+                                    true
                                 } else if (event.type == KeyEventType.KeyDown &&
                                     (event.key == Key.Enter || event.key == Key.NumPadEnter) &&
                                     !event.isShiftPressed && !event.isCtrlPressed && !event.isMetaPressed

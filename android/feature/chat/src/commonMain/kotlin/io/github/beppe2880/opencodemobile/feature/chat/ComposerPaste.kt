@@ -13,6 +13,12 @@ import androidx.compose.runtime.Stable
 internal expect fun rememberPasteImageAction(onRead: (AttachmentReadResult) -> Unit): (() -> Unit)?
 
 /**
+ * Whether the clipboard currently holds an image (reading only its type, never its content),
+ * so the desktop's Ctrl+V can attach it instead of pasting text — and leave a text paste alone.
+ */
+internal expect fun hasClipboardImage(): Boolean
+
+/**
  * An image copied a short while ago, offered above the message box until it is pasted,
  * dismissed or older than [RECENT_MS]. Noticing it only looks at the clipboard's type, so the
  * system shows no paste notice: only [paste] reads the image.

@@ -42,6 +42,10 @@ internal actual fun rememberClipboardImageOffer(onRead: (AttachmentReadResult) -
     }
 }
 
+internal actual fun hasClipboardImage(): Boolean = runCatching {
+    Toolkit.getDefaultToolkit().systemClipboard.isDataFlavorAvailable(DataFlavor.imageFlavor)
+}.getOrDefault(false)
+
 private fun readClipboardImage(): AttachmentReadResult {
     val clipboard = runCatching { Toolkit.getDefaultToolkit().systemClipboard }.getOrNull()
         ?: return AttachmentReadResult.NoImage
