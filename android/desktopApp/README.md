@@ -42,8 +42,12 @@ OpenCode background service and connects to it directly (`LocalOpencodeConnector
    and saves it as a password server named "This computer" — no pairing code involved.
    Re-read on every launch, so a restarted service (new port/password) replaces the
    stale auto profile instead of stranding the app on the connect screen.
-2. Failing that, it asks the CLI (`opencode service status`, starting the service if
-   needed) and redeems a one-time `opencode pair` link through the shared pairing flow.
+2. When nothing answers at those addresses (the server is not running — a stale
+   `service.json` alone never short-circuits into a dead profile), it starts the
+   background service through the CLI (`opencode service start`, polled with a TCP probe
+   until reachable) and re-reads the password file the service just wrote.
+3. Failing that, it redeems a one-time `opencode pair` link through the shared pairing
+   flow, like the phone's QR scan.
 
 Manual setups keep working: there is no camera QR scan on desktop (the button is
 hidden), so for another machine use **Paste link** with an `opencode pair` link, or

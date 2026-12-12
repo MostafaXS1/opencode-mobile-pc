@@ -21,9 +21,10 @@ import kotlin.concurrent.thread
  *    `~/.config/opencode/`). Those are read directly and saved as a password server —
  *    no pairing round-trip, and re-read on every launch, so a restarted service (new
  *    port or password) is picked up instead of leaving a stale profile behind.
- * 2. Failing that, the CLI is asked for the service address (`opencode service status`,
- *    starting it when needed) and a one-time pairing link (`opencode pair`) is redeemed
- *    through the shared [ServerRepository.pair] flow, like the phone's QR scan.
+ * 2. When nothing answers at those addresses the service is started (`opencode service
+ *    start`, polled until reachable) and step 1 retries against the files it just wrote.
+ * 3. Failing that, a one-time pairing link (`opencode pair`) is redeemed through the
+ *    shared [ServerRepository.pair] flow, like the phone's QR scan.
  *
  * A server the user connected manually (any profile for the local address with another
  * credential) is left alone. Every failure (no `opencode` on this machine, service
@@ -36,7 +37,22 @@ internal class LocalOpencodeConnector(private val servers: ServerRepository) {
         withContext(Dispatchers.IO) {
             try {
                 servers.loaded.first { it }
-                if (!connectWithServicePassword()) connectByPairing()
+                // The service is usually already up: connect from its password file.
+                if (connectWithServicePassword()) return@withContext
+                // It is not (nothing running, or its files are stale): start it, then read
+                // the fresh password file it writes.
+                val binary = findBinary() ?: return@withContext
+                val baseUrl = ensureService(binary) ?: return@withContext
+                repeat(WHILE_STARTING_ATTEMPTS) { attempt ->
+                    if (connectWithServicePassword()) return@withContext
+                    if (attempt < WHILE_STARTING_ATTEMPTS - 1) delay(STATUS_DELAY_MS)
+                }
+                // A profile saved for this address from an earlier run still works.
+                servers.servers.value.firstOrNull { it.baseUrl == baseUrl }?.let {
+                    servers.activate(it.id)
+                    return@withContext
+                }
+                connectByPairing(binary, baseUrl)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -54,7 +70,11 @@ internal class LocalOpencodeConnector(private val servers: ServerRepository) {
      * (which also refreshes a stale profile for the same address in place).
      */
     private suspend fun connectWithServicePassword(): Boolean {
+        // One reachability probe per address: when the service is down its stale files must
+        // not short-circuit into activating a dead profile — the caller starts it instead.
+        val reachable = mutableMapOf<String, Boolean>()
         for (service in serviceCandidates()) {
+            if (!reachable.getOrPut(service.baseUrl) { isReachable(service.baseUrl) }) return false
             val current = servers.servers.value.firstOrNull { it.baseUrl == service.baseUrl }
             if (current != null && current.credential == CredentialKind.Password && current.secret == service.password) {
                 servers.activate(current.id)
@@ -77,15 +97,7 @@ internal class LocalOpencodeConnector(private val servers: ServerRepository) {
     }
 
     /** The CLI fallback: pair against the background service through `opencode pair`. */
-    private suspend fun connectByPairing() {
-        val binary = findBinary() ?: return
-        val baseUrl = ensureService(binary) ?: return
-        // The service may have written its password file while starting: prefer it.
-        if (connectWithServicePassword()) return
-        if (servers.servers.value.any { it.baseUrl == baseUrl }) {
-            servers.servers.value.first { it.baseUrl == baseUrl }.let { servers.activate(it.id) }
-            return
-        }
+    private suspend fun connectByPairing(binary: String, baseUrl: String) {
         val pairOutput = runCommand(binary, listOf("pair", "--url", baseUrl), OUTPUT_TIMEOUT_SECONDS)
             ?: return
         val (url, code) = extractPairing(pairOutput, baseUrl) ?: return
@@ -148,15 +160,30 @@ internal class LocalOpencodeConnector(private val servers: ServerRepository) {
         return if (installed.isFile && installed.canExecute()) installed.absolutePath else "opencode"
     }
 
-    /** The background service as a loopback URL, starting it first when needed. */
+    /**
+     * The background service as a reachable loopback URL, starting it first when needed.
+     * A status URL alone is not proof of life (a stopped service can leave one behind),
+     * so every candidate is probed before it is trusted.
+     */
     private suspend fun ensureService(binary: String): String? {
-        serviceStatus(binary)?.let { return it }
+        serviceStatus(binary)?.takeIf { isReachable(it) }?.let { return it }
         runCommand(binary, listOf("service", "start"), OUTPUT_TIMEOUT_SECONDS)
         repeat(STATUS_ATTEMPTS) {
             delay(STATUS_DELAY_MS)
-            serviceStatus(binary)?.let { return it }
+            serviceStatus(binary)?.takeIf { isReachable(it) }?.let { return it }
         }
         return null
+    }
+
+    /** Whether anything accepts a TCP connection at the service address (a liveness probe). */
+    private fun isReachable(baseUrl: String): Boolean {
+        val port = Regex(""":(\d+)$""").find(baseUrl)?.groupValues?.get(1)?.toIntOrNull() ?: return false
+        return runCatching {
+            java.net.Socket().use { socket ->
+                socket.connect(java.net.InetSocketAddress("127.0.0.1", port), REACHABLE_TIMEOUT_MS)
+                true
+            }
+        }.getOrDefault(false)
     }
 
     private fun serviceStatus(binary: String): String? {
@@ -201,5 +228,7 @@ internal class LocalOpencodeConnector(private val servers: ServerRepository) {
         const val OUTPUT_TIMEOUT_SECONDS = 20L
         const val STATUS_ATTEMPTS = 15
         const val STATUS_DELAY_MS = 700L
+        const val WHILE_STARTING_ATTEMPTS = 3
+        const val REACHABLE_TIMEOUT_MS = 600
     }
 }
