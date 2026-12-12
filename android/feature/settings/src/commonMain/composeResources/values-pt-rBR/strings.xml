@@ -338,6 +338,11 @@
     <string name="settings_split_view_sub">Em telas largas, mostrar o chat aberto ao lado da lista de sessões. Arraste a alça do divisor para redimensionar a lista.</string>
     <string name="settings_list_width">Largura da lista de sessões</string>
     <string name="settings_list_width_sub">Parcela da tela ocupada pela lista ao lado do chat</string>
+    <string name="settings_chat_width">Largura do chat</string>
+    <string name="settings_chat_width_sub">Largura da coluna de conversa em janelas grandes</string>
+    <string name="settings_chat_width_standard">Padrão</string>
+    <string name="settings_chat_width_wide">Larga</string>
+    <string name="settings_chat_width_full">Completa</string>
     <string name="settings_list_width_value">%1$d%</string>
     <string name="settings_list_handle">Alça do divisor</string>
     <string name="settings_list_handle_sub">Mostrar a seta no divisor para ocultar a lista ou arrastá-lo para redimensionar</string>

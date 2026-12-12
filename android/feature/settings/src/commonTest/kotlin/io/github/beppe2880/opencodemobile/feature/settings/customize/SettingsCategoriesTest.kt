@@ -57,7 +57,7 @@ class SettingsCategoriesTest {
         assertEquals(LARGE_SCREEN_OPTIONS, SettingsArea.LargeScreens.options)
         assertEquals(
             listOf(
-                listOf(SettingOption.SplitView, SettingOption.UnfoldedLayout, SettingOption.ListWidth),
+                listOf(SettingOption.SplitView, SettingOption.UnfoldedLayout, SettingOption.ListWidth, SettingOption.ChatWidth),
                 listOf(SettingOption.UnfoldOpenChat, SettingOption.FoldOpenChat),
                 listOf(SettingOption.ListHandle, SettingOption.BackShowsList, SettingOption.ListSwipe),
             ),
@@ -136,11 +136,15 @@ class SettingsCategoriesTest {
 
         // Every large screen option out of the box on a foldable, folded or not: they can be set before unfolding.
         assertEquals(LARGE_SCREEN_OPTIONS, largeScreenOptions(AppSettings(), ScreenCapabilities.Foldable))
-        // Without the list beside the chat only its switch is left.
-        assertEquals(listOf(SettingOption.SplitView), largeScreenOptions(AppSettings(splitView = false), ScreenCapabilities.Foldable))
-        // The chat list panel keeps only the layout choice and the swipe.
+        // Without the list beside the chat only its switch is left, plus the chat width, which
+        // also governs the full-screen chat column.
         assertEquals(
-            listOf(SettingOption.SplitView, SettingOption.UnfoldedLayout, SettingOption.ListSwipe),
+            listOf(SettingOption.SplitView, SettingOption.ChatWidth),
+            largeScreenOptions(AppSettings(splitView = false), ScreenCapabilities.Foldable),
+        )
+        // The chat list panel keeps only the layout choice, the chat width and the swipe.
+        assertEquals(
+            listOf(SettingOption.SplitView, SettingOption.UnfoldedLayout, SettingOption.ChatWidth, SettingOption.ListSwipe),
             largeScreenOptions(AppSettings(unfoldedLayout = UnfoldedLayout.ListPanel), ScreenCapabilities.Foldable),
         )
 
@@ -159,7 +163,7 @@ class SettingsCategoriesTest {
         val tablet = visibleGroups(SettingsArea.LargeScreens, AppSettings(), true, ScreenCapabilities.Tablet)
         assertEquals(
             listOf(
-                listOf(SettingOption.SplitView, SettingOption.UnfoldedLayout, SettingOption.ListWidth),
+                listOf(SettingOption.SplitView, SettingOption.UnfoldedLayout, SettingOption.ListWidth, SettingOption.ChatWidth),
                 listOf(SettingOption.ListHandle, SettingOption.BackShowsList, SettingOption.ListSwipe),
             ),
             tablet.map { it.options },
@@ -174,6 +178,26 @@ class SettingsCategoriesTest {
 
     private fun largeScreenOptions(settings: AppSettings, screen: ScreenCapabilities) =
         visibleGroups(SettingsArea.LargeScreens, settings, true, screen).flatMap { it.options }
+
+    @Test
+    fun touchscreenOptionsStayOffTheDesktop() {
+        val desktop = ScreenCapabilities.Tablet.copy(desktop = true)
+        // Swipes, on-screen keyboard choices, the key bar, voice and the app lock have no
+        // desktop equivalent; the list keeps its drag handle and its fixed width instead.
+        assertTrue(DESKTOP_HIDDEN_OPTIONS.none { it.availableOn(desktop) })
+        assertTrue(SettingOption.SplitView.availableOn(desktop))
+        assertTrue(SettingOption.ChatWidth.availableOn(desktop))
+        assertTrue(SettingOption.ListHandle.availableOn(desktop))
+        val areas = visibleAreas(notifications = false, screen = desktop, sharing = false)
+        assertTrue(SettingsArea.Terminal !in areas && SettingsArea.VoiceInput !in areas && SettingsArea.Security !in areas)
+        assertTrue(SettingsArea.LargeScreens in areas && SettingsArea.Chat in areas)
+        // The chat page keeps everything but its gestures group.
+        val chat = visibleGroups(SettingsArea.Chat, AppSettings(), notificationsOn = true, screen = desktop).flatMap { it.options }
+        assertTrue(SettingOption.SwipeChats !in chat && SettingOption.ShowReasoning in chat)
+        // The same options stay on a tablet.
+        assertTrue(SettingOption.SwipeChats.availableOn(ScreenCapabilities.Tablet))
+        assertTrue(SettingsArea.Terminal in visibleAreas(notifications = false, screen = ScreenCapabilities.Tablet, sharing = false))
+    }
 
     @Test
     fun aHiddenOptionIsPointedAtThroughTheOptionThatBringsItBack() {

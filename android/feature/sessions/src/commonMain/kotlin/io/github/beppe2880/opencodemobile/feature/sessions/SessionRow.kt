@@ -20,6 +20,8 @@ import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.outlined.Circle
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.NotificationsOff
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SwipeToDismissBox
@@ -27,11 +29,17 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -52,14 +60,19 @@ import io.github.beppe2880.opencodemobile.core.ui.text.runningSummary
 import io.github.beppe2880.opencodemobile.core.ui.theme.OcSpacing
 import io.github.beppe2880.opencodemobile.core.ui.theme.OcTheme
 import io.github.beppe2880.opencodemobile.feature.sessions.resources.Res
+import io.github.beppe2880.opencodemobile.feature.sessions.resources.sessions_archive
 import io.github.beppe2880.opencodemobile.feature.sessions.resources.sessions_delete
 import io.github.beppe2880.opencodemobile.feature.sessions.resources.sessions_failed
 import io.github.beppe2880.opencodemobile.feature.sessions.resources.sessions_interrupted
+import io.github.beppe2880.opencodemobile.feature.sessions.resources.sessions_mark_read
+import io.github.beppe2880.opencodemobile.feature.sessions.resources.sessions_mark_unread
 import io.github.beppe2880.opencodemobile.feature.sessions.resources.sessions_muted
 import io.github.beppe2880.opencodemobile.feature.sessions.resources.sessions_pin
 import io.github.beppe2880.opencodemobile.feature.sessions.resources.sessions_pinned
+import io.github.beppe2880.opencodemobile.feature.sessions.resources.sessions_rename
 import io.github.beppe2880.opencodemobile.feature.sessions.resources.sessions_running_a11y
 import io.github.beppe2880.opencodemobile.feature.sessions.resources.sessions_select
+import io.github.beppe2880.opencodemobile.feature.sessions.resources.sessions_unarchive
 import io.github.beppe2880.opencodemobile.feature.sessions.resources.sessions_unpin
 import io.github.beppe2880.opencodemobile.feature.sessions.resources.sessions_unread
 import io.github.beppe2880.opencodemobile.feature.sessions.resources.sessions_untitled
@@ -95,6 +108,12 @@ internal fun SessionRow(
     muted: Boolean = false,
     /** Pins or unpins the session, offered to accessibility services; the row actions have it for everyone. */
     onTogglePin: (() -> Unit)? = null,
+    /** Marks the session read or unread from the right-click menu; null hides the item. */
+    onToggleRead: (() -> Unit)? = null,
+    /** Opens the rename dialog from the right-click menu; null hides the item. */
+    onRename: (() -> Unit)? = null,
+    /** Archives or unarchives the session from the right-click menu; null hides the item. */
+    onToggleArchive: (() -> Unit)? = null,
     /** Running but blocked on the user: a badge replaces "Working" and the dot turns to a warning. */
     waiting: SessionWaiting? = null,
     /** Off when the setting hides unread state: no dot and no unread label. */
@@ -120,6 +139,18 @@ internal fun SessionRow(
         workLabel.ifEmpty { agentRunning.takeIf { waiting == null } },
     ).joinToString(" · ")
     val unreadLabel = stringResource(Res.string.sessions_unread)
+    // The right-click menu (desktop): the session actions of the selection sheet, at the row
+    // instead of after a long press. Delete always applies, so outside selection mode there
+    // is always a menu.
+    var contextMenuOpen by remember { mutableStateOf(false) }
+    val hasContextMenu = !selectionMode
+    val readLabel = stringResource(
+        if (session.isUnread || markedUnread) Res.string.sessions_mark_read else Res.string.sessions_mark_unread,
+    )
+    val archiveLabel = stringResource(
+        if (session.archivedAt != null) Res.string.sessions_unarchive else Res.string.sessions_archive,
+    )
+    val renameLabel = stringResource(Res.string.sessions_rename)
     val showsWork = workLabel.isNotEmpty()
     // A running session shows its activity dot instead, like the desktop app.
     val unread = showUnread && (session.isUnread || markedUnread) && !running
@@ -141,119 +172,191 @@ internal fun SessionRow(
             }
         },
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(if ((checked && selectionMode) || (selected && !selectionMode)) c.layer02 else c.bgBase)
-                .then(
-                    if (selectionMode) {
-                        Modifier.selectable(selected = checked, role = Role.Checkbox, onClick = onClick)
-                    } else {
-                        Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick, onLongClickLabel = selectLabel)
-                    },
-                )
-                .semantics {
-                    val states = buildList {
-                        if (running || showsWork) add(runningLabel)
-                        if (unread) add(unreadLabel)
+        Box(Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(if ((checked && selectionMode) || (selected && !selectionMode)) c.layer02 else c.bgBase)
+                    .then(
+                        if (hasContextMenu) {
+                            Modifier.pointerInput(session.id) {
+                                awaitPointerEventScope {
+                                    while (true) {
+                                        val event = awaitPointerEvent()
+                                        val change = event.changes.firstOrNull() ?: continue
+                                        if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
+                                            contextMenuOpen = true
+                                            change.consume()
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            Modifier
+                        },
+                    )
+                    .then(
+                        if (selectionMode) {
+                            Modifier.selectable(selected = checked, role = Role.Checkbox, onClick = onClick)
+                        } else {
+                            Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick, onLongClickLabel = selectLabel)
+                        },
+                    )
+                    .semantics {
+                        val states = buildList {
+                            if (running || showsWork) add(runningLabel)
+                            if (unread) add(unreadLabel)
+                        }
+                        if (states.isNotEmpty()) stateDescription = states.joinToString(", ")
+                        customActions = if (selectionMode) {
+                            emptyList()
+                        } else {
+                            listOfNotNull(
+                                onTogglePin?.let { toggle -> CustomAccessibilityAction(pinLabel) { toggle(); true } },
+                                CustomAccessibilityAction(selectLabel) { onLongClick(); true },
+                                CustomAccessibilityAction(deleteLabel) { onSwipeDelete(); true },
+                            )
+                        }
                     }
-                    if (states.isNotEmpty()) stateDescription = states.joinToString(", ")
-                    customActions = if (selectionMode) {
-                        emptyList()
-                    } else {
-                        listOfNotNull(
-                            onTogglePin?.let { toggle -> CustomAccessibilityAction(pinLabel) { toggle(); true } },
-                            CustomAccessibilityAction(selectLabel) { onLongClick(); true },
-                            CustomAccessibilityAction(deleteLabel) { onSwipeDelete(); true },
+                    .heightIn(min = 56.dp)
+                    .padding(horizontal = OcSpacing.gutter, vertical = OcSpacing.sm)
+                    .testTag("session_row_${session.id}"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(OcSpacing.md),
+            ) {
+                if (selectionMode) {
+                    Icon(
+                        imageVector = if (checked) Icons.Filled.CheckCircle else Icons.Outlined.Circle,
+                        contentDescription = null,
+                        tint = if (checked) c.textAccent else c.iconMuted,
+                        modifier = Modifier.size(20.dp).testTag("session_check_${session.id}"),
+                    )
+                } else {
+                    OcProjectAvatar(session.directoryName)
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(OcSpacing.xs)) {
+                        if (muted) Icon(
+                            Icons.Outlined.NotificationsOff, contentDescription = stringResource(Res.string.sessions_muted), tint = c.textFaint,
+                            modifier = Modifier.size(16.dp).testTag("session_row_muted_${session.id}"),
                         )
-                    }
-                }
-                .heightIn(min = 56.dp)
-                .padding(horizontal = OcSpacing.gutter, vertical = OcSpacing.sm)
-                .testTag("session_row_${session.id}"),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(OcSpacing.md),
-        ) {
-            if (selectionMode) {
-                Icon(
-                    imageVector = if (checked) Icons.Filled.CheckCircle else Icons.Outlined.Circle,
-                    contentDescription = null,
-                    tint = if (checked) c.textAccent else c.iconMuted,
-                    modifier = Modifier.size(20.dp).testTag("session_check_${session.id}"),
-                )
-            } else {
-                OcProjectAvatar(session.directoryName)
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(OcSpacing.xs)) {
-                    if (muted) Icon(
-                        Icons.Outlined.NotificationsOff, contentDescription = stringResource(Res.string.sessions_muted), tint = c.textFaint,
-                        modifier = Modifier.size(16.dp).testTag("session_row_muted_${session.id}"),
-                    )
-                    if (pinned) {
-                        val titleStyle = MaterialTheme.typography.bodyMedium
-                        Icon(
-                            Icons.Filled.PushPin,
-                            contentDescription = stringResource(Res.string.sessions_pinned),
-                            tint = c.textFaint,
-                            // Follows the title size, font scale included.
-                            modifier = Modifier
-                                .size(with(LocalDensity.current) { titleStyle.fontSize.toDp() })
-                                .testTag("session_row_pin_${session.id}"),
-                        )
-                    }
-                    Text(
-                        text = session.displayTitle(),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (session.title.isBlank()) c.textMuted else c.textBase,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        text = if (compact) session.directoryName + " · " + relativeTime(session.updatedAt, now) else session.directoryName,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = c.textMuted,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                    OutcomeBadge(session.outcome, running)
-                    if (running && waitingLabel != null) {
-                        OcBadge(waitingLabel, c.warning, Modifier.testTag("session_waiting_${session.id}"))
-                    }
-                }
-                if (showsWork) {
-                    Text(
-                        workLabel,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = c.info.fg,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.testTag("session_work_${session.id}"),
-                    )
-                }
-            }
-            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (!compact) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(OcSpacing.xs),
-                    ) {
+                        if (pinned) {
+                            val titleStyle = MaterialTheme.typography.bodyMedium
+                            Icon(
+                                Icons.Filled.PushPin,
+                                contentDescription = stringResource(Res.string.sessions_pinned),
+                                tint = c.textFaint,
+                                // Follows the title size, font scale included.
+                                modifier = Modifier
+                                    .size(with(LocalDensity.current) { titleStyle.fontSize.toDp() })
+                                    .testTag("session_row_pin_${session.id}"),
+                            )
+                        }
                         Text(
-                            text = relativeTime(session.updatedAt, now),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = c.textFaint,
+                            text = session.displayTitle(),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (session.title.isBlank()) c.textMuted else c.textBase,
                             maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
-                        if (unread) UnreadDot(session.id)
                     }
-                } else if (unread) {
-                    UnreadDot(session.id)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = if (compact) session.directoryName + " · " + relativeTime(session.updatedAt, now) else session.directoryName,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = c.textMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        OutcomeBadge(session.outcome, running)
+                        if (running && waitingLabel != null) {
+                            OcBadge(waitingLabel, c.warning, Modifier.testTag("session_waiting_${session.id}"))
+                        }
+                    }
+                    if (showsWork) {
+                        Text(
+                            workLabel,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = c.info.fg,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.testTag("session_work_${session.id}"),
+                        )
+                    }
                 }
-                if (running) {
-                    OcPulsingDot(if (waiting != null) c.warning.fg else c.info.fg, Modifier.testTag("session_running_${session.id}"))
+                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (!compact) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(OcSpacing.xs),
+                        ) {
+                            Text(
+                                text = relativeTime(session.updatedAt, now),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = c.textFaint,
+                                maxLines = 1,
+                            )
+                            if (unread) UnreadDot(session.id)
+                        }
+                    } else if (unread) {
+                        UnreadDot(session.id)
+                    }
+                    if (running) {
+                        OcPulsingDot(if (waiting != null) c.warning.fg else c.info.fg, Modifier.testTag("session_running_${session.id}"))
+                    }
+                }
+            }
+            if (hasContextMenu) {
+                DropdownMenu(expanded = contextMenuOpen, onDismissRequest = { contextMenuOpen = false }) {
+                    onTogglePin?.let { toggle ->
+                        DropdownMenuItem(
+                            text = { Text(pinLabel) },
+                            onClick = {
+                                contextMenuOpen = false
+                                toggle()
+                            },
+                            modifier = Modifier.testTag("session_context_pin_${session.id}"),
+                        )
+                    }
+                    onToggleRead?.let { toggle ->
+                        DropdownMenuItem(
+                            text = { Text(readLabel) },
+                            onClick = {
+                                contextMenuOpen = false
+                                toggle()
+                            },
+                            modifier = Modifier.testTag("session_context_read_${session.id}"),
+                        )
+                    }
+                    onRename?.let { rename ->
+                        DropdownMenuItem(
+                            text = { Text(renameLabel) },
+                            onClick = {
+                                contextMenuOpen = false
+                                rename()
+                            },
+                            modifier = Modifier.testTag("session_context_rename_${session.id}"),
+                        )
+                    }
+                    onToggleArchive?.let { toggle ->
+                        DropdownMenuItem(
+                            text = { Text(archiveLabel) },
+                            onClick = {
+                                contextMenuOpen = false
+                                toggle()
+                            },
+                            modifier = Modifier.testTag("session_context_archive_${session.id}"),
+                        )
+                    }
+                    DropdownMenuItem(
+                        text = { Text(deleteLabel, color = c.danger.fg) },
+                        onClick = {
+                            contextMenuOpen = false
+                            onSwipeDelete()
+                        },
+                        modifier = Modifier.testTag("session_context_delete_${session.id}"),
+                    )
                 }
             }
         }

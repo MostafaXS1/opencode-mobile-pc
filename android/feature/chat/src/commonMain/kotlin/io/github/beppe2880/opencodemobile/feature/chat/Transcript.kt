@@ -246,7 +246,7 @@ internal fun Transcript(
                             onEvent = onEvent,
                             onCopy = onCopy,
                             cache = cache,
-                            modifier = Modifier.widthIn(max = OcSpacing.contentMaxWidth).fillMaxWidth().padding(horizontal = OcSpacing.gutter),
+                            modifier = Modifier.widthIn(max = state.columnMaxWidth).fillMaxWidth().padding(horizontal = OcSpacing.gutter),
                             liveGroupKey = liveGroupKey,
                             keptOpen = keptOpen,
                             onUserActions = { actionsFor = it },

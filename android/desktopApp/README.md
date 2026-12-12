@@ -62,14 +62,22 @@ transcript cache in `~/.cache/opencode-mobile/`.
   persisted), **Ctrl+0** resets. Minimum window size is 960×620.
 - The session list pane is fixed-width (320dp) on desktop: resizing the window never
   stretches it — below the split width it hides (full-screen chat) and reappears when
-  widened again. There is no drag handle or swipe-resize on desktop.
+  widened again. Dragging the divider handle resizes it directly (240–520dp).
 - Pull-to-refresh and swipe gestures have desktop buttons instead where they matter:
-  a **Refresh** button in the sessions header; delete/archive/mute stay in the row
-  overflow menu; switching chats is the tab bar below.
+  a **Refresh** button in the sessions header; switching chats is the tab bar below.
+  **Right-clicking a session row** opens its context menu (pin, mark read/unread,
+  rename, archive, delete) instead of a long press. Icon buttons show their label as a
+  hover tooltip.
+- Sheets and menus (model picker, new session, filters, rename) open as **centered
+  popups** with internal padding, like the TUI's modal lists.
 - **Open-session tabs** (desktop): every opened chat becomes a tab in open order
-  above the chat. Click to switch, the × closes; **Ctrl+Tab / Ctrl+Shift+Tab** (or
-  Alt+Down/Up) cycle, **Ctrl+1–9,0** jump to a tab, **Ctrl+W** closes the active tab,
-  **Ctrl+Shift+T** reopens the last closed one.
+  above the chat. Click to switch, the × (or a middle-click) closes; **Ctrl+Tab /
+  Ctrl+Shift+Tab** (or Alt+Down/Up) cycle, **Ctrl+1–9,0** jump to a tab, **Ctrl+W**
+  closes the active tab, **Ctrl+Shift+T** reopens the last closed one. The keyboard
+  button at the end of the tab bar (**Ctrl+/**) lists every shortcut.
+- **Chat width** (Settings → Foldable and large screens → Layout): how wide the chat
+  column grows beside the session list — Standard (the readable 760dp), Wide (half
+  again as wide) or Full (the whole pane).
 - Keyboard shortcuts mirror OpenCode's TUI keybinds (leader = Ctrl+X, 2s window):
   `<leader>n` new session, `<leader>l` session list, `<leader>s` status/settings,
   `<leader>t` themes (Settings → Appearance), `<leader>w` close tab,
@@ -90,7 +98,11 @@ transcript cache in `~/.cache/opencode-mobile/`.
   through whichever window holds focus — the CEF window itself, the Compose
   container's key forwarder, or the AWT toolkit listener — and Ctrl+V pastes.
 - System dictation, notifications, widgets, the app lock and QR scanning are hidden
-  rather than faked, following the iOS pattern.
+  rather than faked, following the iOS pattern. Settings follow the same rule: the
+  desktop screen capabilities hide the touchscreen-only choices (chat swipes, the
+  on-screen keyboard options of the composer, the terminal key bar and its keyboard
+  options, voice input, the app lock, and the list fraction/swipe/back choices the
+  fixed, draggable pane replaces) — see `DESKTOP_HIDDEN_OPTIONS` in `:feature:settings`.
 - Cloud voice input works (microphone via `javax.sound.sampled`); file/photo picking,
   paste-image, image save/copy and transcript export use Swing/AWT dialogs.
 - Copy/share actions that need a share sheet copy to the clipboard instead.

@@ -573,6 +573,17 @@ enum class ChatSwipe {
     Off,
 }
 
+/**
+ * How wide the chat column grows on a wide window, where it is narrower than the pane beside the
+ * session list: [Standard] keeps the readable width, [Wide] is half again as wide, and [Full]
+ * takes the whole pane. On narrow windows every choice is the full width.
+ */
+enum class ChatWidth {
+    Standard,
+    Wide,
+    Full,
+}
+
 /** How a wide window (an unfolded foldable, a tablet) shows the session list and the open chat. */
 enum class UnfoldedLayout {
     /** The list beside the chat. */
@@ -747,6 +758,8 @@ data class AppSettings(
     val splitView: Boolean = true,
     /** Share of the window width taken by the session list beside the chat; null for the default. */
     val listPaneFraction: Float? = null,
+    /** How wide the chat column grows on a wide window (see [ChatWidth]). */
+    val chatWidth: ChatWidth = ChatWidth.Standard,
     /** With [splitView]: a handle on the divider hides the list or resizes it by dragging. */
     val listPaneHandle: Boolean = true,
     /**

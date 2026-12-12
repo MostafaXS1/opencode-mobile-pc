@@ -338,6 +338,11 @@
     <string name="settings_split_view_sub">Sugli schermi larghi mostra la chat aperta accanto all'elenco delle sessioni. Trascina la maniglia sul divisore per cambiarne la larghezza.</string>
     <string name="settings_list_width">Larghezza dell'elenco</string>
     <string name="settings_list_width_sub">Parte dello schermo occupata dall'elenco accanto alla chat</string>
+    <string name="settings_chat_width">Larghezza chat</string>
+    <string name="settings_chat_width_sub">Quanto è larga la colonna della chat nelle finestre ampie</string>
+    <string name="settings_chat_width_standard">Standard</string>
+    <string name="settings_chat_width_wide">Larga</string>
+    <string name="settings_chat_width_full">Intera</string>
     <string name="settings_list_width_value">%1$d%</string>
     <string name="settings_list_handle">Maniglia sul divisore</string>
     <string name="settings_list_handle_sub">Mostra la freccia sul divisore per nascondere l'elenco o trascinarla per ridimensionarlo</string>

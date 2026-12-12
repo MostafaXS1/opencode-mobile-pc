@@ -10,6 +10,8 @@ data class ScreenCapabilities(
     val foldable: Boolean,
     /** The app can get a wide window: a tablet, a large screen or an unfolded foldable. */
     val largeScreen: Boolean,
+    /** A desktop window (mouse and keyboard): touchscreen-only choices do not apply. */
+    val desktop: Boolean = false,
 ) {
     companion object {
         val Phone = ScreenCapabilities(foldable = false, largeScreen = false)

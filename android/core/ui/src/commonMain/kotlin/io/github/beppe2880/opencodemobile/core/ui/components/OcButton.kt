@@ -12,10 +12,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Text
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -24,6 +29,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.beppe2880.opencodemobile.core.ui.platform.desktopFormFactor
 import io.github.beppe2880.opencodemobile.core.ui.theme.OcRadius
 import io.github.beppe2880.opencodemobile.core.ui.theme.OcSpacing
 import io.github.beppe2880.opencodemobile.core.ui.theme.OcTheme
@@ -89,7 +95,8 @@ fun OcButton(
     }
 }
 
-/** 48dp touch target icon button with token tint. */
+/** 48dp touch target icon button with token tint; on desktop its label shows as a hover tooltip. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun OcIconButton(
     icon: ImageVector,
@@ -100,16 +107,29 @@ fun OcIconButton(
     tint: Color = OcTheme.colors.iconBase,
     iconSize: Dp = 20.dp,
 ) {
-    IconButton(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = modifier,
-        colors = IconButtonDefaults.iconButtonColors(
-            contentColor = tint,
-            disabledContentColor = OcTheme.colors.textFaint,
-        ),
-    ) {
-        Icon(icon, contentDescription = contentDescription, modifier = Modifier.size(iconSize))
+    val button: @Composable () -> Unit = {
+        IconButton(
+            onClick = onClick,
+            enabled = enabled,
+            modifier = modifier,
+            colors = IconButtonDefaults.iconButtonColors(
+                contentColor = tint,
+                disabledContentColor = OcTheme.colors.textFaint,
+            ),
+        ) {
+            Icon(icon, contentDescription = contentDescription, modifier = Modifier.size(iconSize))
+        }
+    }
+    if (desktopFormFactor && contentDescription != null) {
+        TooltipBox(
+            positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+            tooltip = { PlainTooltip { Text(contentDescription) } },
+            state = rememberTooltipState(),
+        ) {
+            button()
+        }
+    } else {
+        button()
     }
 }
 

@@ -1,6 +1,7 @@
 package io.github.beppe2880.opencodemobile.feature.chat
 
 import androidx.compose.runtime.Immutable
+import androidx.compose.ui.unit.Dp
 import io.github.beppe2880.opencodemobile.core.domain.Agent
 import io.github.beppe2880.opencodemobile.core.domain.AppSettings
 import io.github.beppe2880.opencodemobile.core.domain.AttachedImageSize
@@ -8,6 +9,7 @@ import io.github.beppe2880.opencodemobile.core.domain.ChangesScope
 import io.github.beppe2880.opencodemobile.core.domain.ChatHeaderLine
 import io.github.beppe2880.opencodemobile.core.domain.ChatHeaderStyle
 import io.github.beppe2880.opencodemobile.core.domain.ChatSwipe
+import io.github.beppe2880.opencodemobile.core.domain.ChatWidth
 import io.github.beppe2880.opencodemobile.core.domain.Command
 import io.github.beppe2880.opencodemobile.core.domain.ConnectionState
 import io.github.beppe2880.opencodemobile.core.domain.FileDiff
@@ -26,6 +28,7 @@ import io.github.beppe2880.opencodemobile.core.domain.RunningWork
 import io.github.beppe2880.opencodemobile.core.domain.SwipeSensitivity
 import io.github.beppe2880.opencodemobile.core.domain.ToolMediaSize
 import io.github.beppe2880.opencodemobile.core.ui.text.UiText
+import io.github.beppe2880.opencodemobile.core.ui.theme.OcSpacing
 
 @Immutable
 data class ChatState(
@@ -90,6 +93,8 @@ data class ChatState(
     val keepLiveStepsOpen: Boolean = false,
     /** Transcript text size relative to the system one (setting). */
     val chatTextScale: Float = 1f,
+    /** How wide the transcript and composer columns grow on a wide window (setting). */
+    val chatWidth: ChatWidth = ChatWidth.Standard,
     /** An opened tool group shows each tool's output (setting). */
     val showToolDetails: Boolean = true,
     /** Tool rows wrap long commands and paths (setting). */
@@ -269,6 +274,7 @@ internal fun ChatState.withSettings(s: AppSettings): ChatState = copy(
     outputPreviewLines = s.outputPreviewLines,
     keepLiveStepsOpen = s.keepLiveStepsOpen,
     chatTextScale = s.chatTextScale,
+    chatWidth = s.chatWidth,
     showCost = s.showCost,
     swipe = s.chatSwipe,
     swipeSensitivity = s.swipeSensitivity,
@@ -284,6 +290,14 @@ internal fun ChatState.withSettings(s: AppSettings): ChatState = copy(
     workOpen = workOpen && !s.runningChips,
     runningPanel = runningPanel?.takeIf { s.runningChips || it.item != null },
 )
+
+/** The widest the transcript and composer columns grow (see [ChatWidth]). */
+internal val ChatState.columnMaxWidth: Dp
+    get() = when (chatWidth) {
+        ChatWidth.Standard -> OcSpacing.contentMaxWidth
+        ChatWidth.Wide -> OcSpacing.contentMaxWidth * 1.5f
+        ChatWidth.Full -> Dp.Infinity
+    }
 
 /** The folder name of the header line, when [line] includes it. */
 internal fun headerFolder(line: ChatHeaderLine, directory: String): String? =

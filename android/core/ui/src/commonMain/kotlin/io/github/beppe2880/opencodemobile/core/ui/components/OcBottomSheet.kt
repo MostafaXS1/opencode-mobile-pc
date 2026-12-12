@@ -24,6 +24,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import io.github.beppe2880.opencodemobile.core.ui.platform.desktopFormFactor
 import io.github.beppe2880.opencodemobile.core.ui.theme.OcRadius
+import io.github.beppe2880.opencodemobile.core.ui.theme.OcSpacing
 import io.github.beppe2880.opencodemobile.core.ui.theme.OcTheme
 
 /**
@@ -61,7 +62,12 @@ fun OcBottomSheet(
                     .heightIn(max = 640.dp)
                     .exposeTestTags(),
             ) {
-                Column(content = content)
+                // The mobile sheet gets its breathing room from the drag handle area; a
+                // centered popup needs the padding inside instead.
+                Column(
+                    modifier = Modifier.padding(horizontal = OcSpacing.lg, vertical = OcSpacing.xl),
+                    content = content,
+                )
             }
         }
         return

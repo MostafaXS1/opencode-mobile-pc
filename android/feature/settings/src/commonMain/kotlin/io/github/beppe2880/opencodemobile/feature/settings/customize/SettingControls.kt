@@ -17,6 +17,7 @@ import io.github.beppe2880.opencodemobile.core.domain.ChangesScope
 import io.github.beppe2880.opencodemobile.core.domain.ChatHeaderLine
 import io.github.beppe2880.opencodemobile.core.domain.ChatHeaderStyle
 import io.github.beppe2880.opencodemobile.core.domain.ChatSwipe
+import io.github.beppe2880.opencodemobile.core.domain.ChatWidth
 import io.github.beppe2880.opencodemobile.core.domain.DEFAULT_LIST_PANE_FRACTION
 import io.github.beppe2880.opencodemobile.core.domain.FoldChat
 import io.github.beppe2880.opencodemobile.core.domain.LIST_PANE_FRACTION_RANGE
@@ -62,6 +63,11 @@ import io.github.beppe2880.opencodemobile.feature.settings.resources.settings_at
 import io.github.beppe2880.opencodemobile.feature.settings.resources.settings_attached_image_size_thumbnails
 import io.github.beppe2880.opencodemobile.feature.settings.resources.settings_back_shows_list
 import io.github.beppe2880.opencodemobile.feature.settings.resources.settings_back_shows_list_sub
+import io.github.beppe2880.opencodemobile.feature.settings.resources.settings_chat_width
+import io.github.beppe2880.opencodemobile.feature.settings.resources.settings_chat_width_full
+import io.github.beppe2880.opencodemobile.feature.settings.resources.settings_chat_width_standard
+import io.github.beppe2880.opencodemobile.feature.settings.resources.settings_chat_width_sub
+import io.github.beppe2880.opencodemobile.feature.settings.resources.settings_chat_width_wide
 import io.github.beppe2880.opencodemobile.feature.settings.resources.settings_close_model_picker
 import io.github.beppe2880.opencodemobile.feature.settings.resources.settings_close_model_picker_sub
 import io.github.beppe2880.opencodemobile.feature.settings.resources.settings_confirm_stop
@@ -318,6 +324,7 @@ internal val SettingOption.titleRes: StringResource
         SettingOption.SwipeSensitivity -> Res.string.settings_swipe_sensitivity
         SettingOption.SplitView -> Res.string.settings_split_view
         SettingOption.ListWidth -> Res.string.settings_list_width
+        SettingOption.ChatWidth -> Res.string.settings_chat_width
         SettingOption.ListHandle -> Res.string.settings_list_handle
         SettingOption.BackShowsList -> Res.string.settings_back_shows_list
         SettingOption.UnfoldedLayout -> Res.string.settings_unfolded_layout
@@ -395,6 +402,7 @@ internal val SettingOption.descriptionRes: StringResource
         SettingOption.SwipeSensitivity -> Res.string.settings_swipe_sensitivity_medium_sub
         SettingOption.SplitView -> Res.string.settings_split_view_sub
         SettingOption.ListWidth -> Res.string.settings_list_width_sub
+        SettingOption.ChatWidth -> Res.string.settings_chat_width_sub
         SettingOption.ListHandle -> Res.string.settings_list_handle_sub
         SettingOption.BackShowsList -> Res.string.settings_back_shows_list_sub
         SettingOption.UnfoldedLayout -> Res.string.settings_unfolded_layout_sub
@@ -445,6 +453,17 @@ internal fun SettingOptionControl(option: SettingOption, state: SettingsState, o
             choices = TEXT_SCALE_CHOICES.mapIndexed { i, scale -> OcSegment(scale, stringResource(TEXT_SIZE_LABELS[i]), "settings_text_size_$i") },
             selected = settings.chatTextScale,
             onSelect = { onEvent(SettingsEvent.ChatTextScaleChanged(it)) },
+        )
+        SettingOption.ChatWidth -> ChoiceRow(
+            title = title,
+            subtitle = subtitle,
+            choices = listOf(
+                OcSegment(ChatWidth.Standard, stringResource(Res.string.settings_chat_width_standard), "settings_chat_width_standard"),
+                OcSegment(ChatWidth.Wide, stringResource(Res.string.settings_chat_width_wide), "settings_chat_width_wide"),
+                OcSegment(ChatWidth.Full, stringResource(Res.string.settings_chat_width_full), "settings_chat_width_full"),
+            ),
+            selected = settings.chatWidth,
+            onSelect = { onEvent(SettingsEvent.ChatWidthChanged(it)) },
         )
         SettingOption.OpenCodeTheme -> OpenCodeThemeControl(title, subtitle, settings.openCodeTheme, onEvent, modifier)
         SettingOption.HeaderLine -> ChoiceRow(
@@ -892,6 +911,7 @@ private val SettingOption.tag: String
         SettingOption.UnfoldOpenChat -> "unfold_open_chat"
         SettingOption.FoldOpenChat -> "fold_open_chat"
         SettingOption.ListSwipe -> "list_swipe"
+        SettingOption.ChatWidth -> "chat_width"
         SettingOption.TerminalKeyboard -> "terminal_keyboard"
         SettingOption.TerminalFullscreen -> "terminal_fullscreen"
         SettingOption.Notifications -> "notifications"

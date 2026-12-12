@@ -487,6 +487,24 @@ fun SessionsScreen(
                                 pinned = pinned,
                                 muted = session.id in state.muted,
                                 onTogglePin = { onEvent(SessionsEvent.SetPinned(session.id, !pinned)) },
+                                onToggleRead = if (state.unreadSessions != UnreadSessions.Off) {
+                                    {
+                                        onEvent(
+                                            SessionsEvent.SetSessionRead(
+                                                session.id,
+                                                !(session.isUnread || session.id in state.manualUnread),
+                                            ),
+                                        )
+                                    }
+                                } else {
+                                    null
+                                },
+                                onRename = { onEvent(SessionsEvent.RequestRename(session)) },
+                                onToggleArchive = if (state.archiveSupported) {
+                                    { onEvent(SessionsEvent.SetArchived(session, session.archivedAt == null)) }
+                                } else {
+                                    null
+                                },
                                 waiting = state.waiting[session.id],
                                 showUnread = state.unreadSessions != UnreadSessions.Off,
                                 markedUnread = session.id in state.manualUnread,

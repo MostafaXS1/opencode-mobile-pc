@@ -74,6 +74,7 @@ enum class SettingOption(val fields: List<String>, val requires: SettingOption? 
     /** Its panel choice turns off the options of the list beside the chat. */
     UnfoldedLayout(listOf("unfoldedLayout"), requires = SplitView),
     ListWidth(listOf("listPaneFraction"), requires = UnfoldedLayout),
+    ChatWidth(listOf("chatWidth")),
     ListHandle(listOf("listPaneHandle"), requires = UnfoldedLayout),
     BackShowsList(listOf("backShowsList"), requires = ListHandle),
     UnfoldOpenChat(listOf("unfoldOpenChat"), requires = UnfoldedLayout),
@@ -205,6 +206,7 @@ val LARGE_SCREEN_OPTIONS: List<SettingOption> = listOf(
     SettingOption.SplitView,
     SettingOption.UnfoldedLayout,
     SettingOption.ListWidth,
+    SettingOption.ChatWidth,
     SettingOption.UnfoldOpenChat,
     SettingOption.FoldOpenChat,
     SettingOption.ListHandle,
@@ -252,6 +254,7 @@ internal val SettingOption.searchKeywords: List<String>
         SettingOption.OpenKeyboardAfterUndo -> listOf("keyboard", "undo", "revert", "open", "focus", "composer")
         SettingOption.SwipeChats -> listOf("swipe", "gesture", "drawer", "sidebar")
         SettingOption.SplitView, SettingOption.UnfoldedLayout -> listOf("split", "tablet", "foldable", "wide", "sidebar")
+        SettingOption.ChatWidth -> listOf("chat", "width", "wide", "column", "full", "pane", "window")
         SettingOption.UnfoldOpenChat, SettingOption.FoldOpenChat -> listOf("fold", "unfold", "foldable", "split")
         SettingOption.ListSwipe -> listOf("swipe", "gesture", "sidebar", "split")
         SettingOption.SwipeSensitivity -> listOf("swipe", "sensitivity", "gesture", "drawer", "threshold")
@@ -281,11 +284,33 @@ val SettingOption.supported: Boolean
 val FOLDING_OPTIONS: List<SettingOption> = listOf(SettingOption.UnfoldOpenChat, SettingOption.FoldOpenChat)
 
 /**
+ * Options that only make sense with a touchscreen: swipes and gestures, showing or hiding the
+ * on-screen keyboard, the terminal key bar, voice input without a recognizer, the app lock
+ * without a biometric prompt, and the phone-shaped list choices the desktop window does
+ * differently (a fixed, draggable width instead of a fraction; no fold, no Back button).
+ */
+val DESKTOP_HIDDEN_OPTIONS: List<SettingOption> = VOICE_OPTIONS + APP_LOCK_OPTIONS + listOf(
+    SettingOption.SwipeChats,
+    SettingOption.SwipeSensitivity,
+    SettingOption.HideKeyboardAfterSend,
+    SettingOption.OpenKeyboardAfterUndo,
+    SettingOption.TerminalKeys,
+    SettingOption.TerminalKeyboard,
+    SettingOption.TerminalFullscreen,
+    SettingOption.UnfoldedLayout,
+    SettingOption.ListWidth,
+    SettingOption.BackShowsList,
+    SettingOption.ListSwipe,
+)
+
+/**
  * Whether the option can be shown on this device: it exists on this platform ([supported]), the
- * large screen ones where the app can get a wide window, and those about folding on foldables.
+ * large screen ones where the app can get a wide window, those about folding on foldables, and
+ * none of the touchscreen ones ([DESKTOP_HIDDEN_OPTIONS]) on a desktop window.
  */
 fun SettingOption.availableOn(screen: ScreenCapabilities): Boolean {
     if (!supported) return false
+    if (screen.desktop && this in DESKTOP_HIDDEN_OPTIONS) return false
     return when (this) {
         in FOLDING_OPTIONS -> screen.foldable
         in LARGE_SCREEN_OPTIONS -> screen.largeScreen

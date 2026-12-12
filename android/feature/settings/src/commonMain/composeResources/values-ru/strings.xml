@@ -346,6 +346,11 @@
     <string name="settings_split_view_sub">На широких экранах показывать открытый чат рядом со списком сессий. Перетащите ручку разделителя, чтобы изменить размер списка.</string>
     <string name="settings_list_width">Ширина списка сессий</string>
     <string name="settings_list_width_sub">Доля экрана, которую занимает список рядом с чатом</string>
+    <string name="settings_chat_width">Ширина чата</string>
+    <string name="settings_chat_width_sub">Ширина колонки чата в широких окнах</string>
+    <string name="settings_chat_width_standard">Стандартная</string>
+    <string name="settings_chat_width_wide">Широкая</string>
+    <string name="settings_chat_width_full">Полная</string>
     <string name="settings_list_width_value">%1$d%</string>
     <string name="settings_list_handle">Ручка разделителя</string>
     <string name="settings_list_handle_sub">Показывать стрелку на разделителе, чтобы скрыть список, или перетаскивать его для изменения размера</string>

@@ -25,12 +25,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DragIndicator
+import androidx.compose.material.icons.outlined.Keyboard
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -61,6 +63,8 @@ import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.isTertiaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -92,6 +96,7 @@ import io.github.beppe2880.opencodemobile.core.domain.SettingsRepository
 import io.github.beppe2880.opencodemobile.core.domain.ShareRepository
 import io.github.beppe2880.opencodemobile.core.domain.SharedContent
 import io.github.beppe2880.opencodemobile.core.ui.components.LocalEditMode
+import io.github.beppe2880.opencodemobile.core.ui.components.OcBottomSheet
 import io.github.beppe2880.opencodemobile.core.ui.components.OcButton
 import io.github.beppe2880.opencodemobile.core.ui.components.OcButtonVariant
 import io.github.beppe2880.opencodemobile.core.ui.components.OcEmptyState
@@ -134,6 +139,20 @@ import io.github.beppe2880.opencodemobile.shared.resources.app_select_session_me
 import io.github.beppe2880.opencodemobile.shared.resources.app_session_drawer
 import io.github.beppe2880.opencodemobile.shared.resources.app_share_discard
 import io.github.beppe2880.opencodemobile.shared.resources.app_share_needs_server
+import io.github.beppe2880.opencodemobile.shared.resources.app_shortcut_back
+import io.github.beppe2880.opencodemobile.shared.resources.app_shortcut_close_tab
+import io.github.beppe2880.opencodemobile.shared.resources.app_shortcut_jump_tab
+import io.github.beppe2880.opencodemobile.shared.resources.app_shortcut_leader
+import io.github.beppe2880.opencodemobile.shared.resources.app_shortcut_new_session
+import io.github.beppe2880.opencodemobile.shared.resources.app_shortcut_reopen_tab
+import io.github.beppe2880.opencodemobile.shared.resources.app_shortcut_send
+import io.github.beppe2880.opencodemobile.shared.resources.app_shortcut_sessions
+import io.github.beppe2880.opencodemobile.shared.resources.app_shortcut_settings
+import io.github.beppe2880.opencodemobile.shared.resources.app_shortcut_switch_tab
+import io.github.beppe2880.opencodemobile.shared.resources.app_shortcut_tab_clicks
+import io.github.beppe2880.opencodemobile.shared.resources.app_shortcut_terminal
+import io.github.beppe2880.opencodemobile.shared.resources.app_shortcut_zoom
+import io.github.beppe2880.opencodemobile.shared.resources.app_shortcuts_title
 import io.github.beppe2880.opencodemobile.shared.resources.app_show_sessions
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -411,6 +430,7 @@ fun AppNavHost(
     // theme list is the leader-t above). While the terminal is open it owns the
     // keyboard: only the toggle closes it, everything else goes to the shell.
     var leaderMode by remember { mutableStateOf(false) }
+    var showShortcutsHelp by remember { mutableStateOf(false) }
     LaunchedEffect(leaderMode) {
         if (leaderMode) {
             delay(2000)
@@ -485,6 +505,10 @@ fun AppNavHost(
                 cycleTab(if (event.isShiftPressed) -1 else 1)
                 true
             }
+            event.key == Key.Slash -> {
+                showShortcutsHelp = true
+                true
+            }
             event.isShiftPressed && event.key == Key.T -> reopenClosedTab()
             else -> when (event.key) {
                 Key.N -> {
@@ -535,7 +559,11 @@ fun AppNavHost(
                 activeId = activeTabId,
                 onSelect = ::openTab,
                 onClose = ::closeTab,
+                onShortcutsHelp = { showShortcutsHelp = true },
             )
+        }
+        if (showShortcutsHelp) {
+            ShortcutsHelpDialog { showShortcutsHelp = false }
         }
         NavHost(
             navController = navController,
@@ -966,6 +994,7 @@ private fun SessionTabBar(
     activeId: String?,
     onSelect: (String) -> Unit,
     onClose: (String) -> Unit,
+    onShortcutsHelp: () -> Unit,
 ) {
     val c = OcTheme.colors
     val closeLabel = stringResource(UiRes.string.oc_close)
@@ -984,7 +1013,21 @@ private fun SessionTabBar(
                     shape = RoundedCornerShape(OcRadius.md),
                     color = if (active) c.layer02 else c.bgBase,
                     border = BorderStroke(1.dp, c.borderBase),
-                    modifier = Modifier.clickable { onSelect(id) },
+                    modifier = Modifier
+                        // Middle-click closes the tab, like a browser.
+                        .pointerInput(id) {
+                            awaitPointerEventScope {
+                                while (true) {
+                                    val event = awaitPointerEvent()
+                                    val change = event.changes.firstOrNull() ?: continue
+                                    if (event.type == PointerEventType.Press && event.buttons.isTertiaryPressed) {
+                                        onClose(id)
+                                        change.consume()
+                                    }
+                                }
+                            }
+                        }
+                        .clickable { onSelect(id) },
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
@@ -1002,8 +1045,65 @@ private fun SessionTabBar(
                     }
                 }
             }
+            IconButton(onClick = onShortcutsHelp, modifier = Modifier.size(28.dp).testTag("shortcuts_help_button")) {
+                Icon(
+                    Icons.Outlined.Keyboard,
+                    contentDescription = stringResource(Res.string.app_shortcuts_title),
+                    tint = c.iconBase,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
         }
         HorizontalDivider(color = c.borderBase)
+    }
+}
+
+/** The desktop keyboard shortcuts (Ctrl+/ or the tab bar's keyboard button), in one centered popup. */
+@Composable
+private fun ShortcutsHelpDialog(onDismiss: () -> Unit) {
+    val c = OcTheme.colors
+    val rows = listOf(
+        "Ctrl+N" to Res.string.app_shortcut_new_session,
+        "Ctrl+L, Ctrl+K, Ctrl+P, Ctrl+O" to Res.string.app_shortcut_sessions,
+        "Ctrl+W" to Res.string.app_shortcut_close_tab,
+        "Ctrl+Tab, Ctrl+Shift+Tab, Alt+↑, Alt+↓" to Res.string.app_shortcut_switch_tab,
+        "Ctrl+1…9, Ctrl+0" to Res.string.app_shortcut_jump_tab,
+        "Ctrl+Shift+T" to Res.string.app_shortcut_reopen_tab,
+        "Ctrl+T, Ctrl+`" to Res.string.app_shortcut_terminal,
+        "Ctrl+," to Res.string.app_shortcut_settings,
+        "Ctrl+X, then N / L / S / T / W / 1…0" to Res.string.app_shortcut_leader,
+        "Ctrl++, Ctrl+−, Ctrl+0" to Res.string.app_shortcut_zoom,
+        "Esc" to Res.string.app_shortcut_back,
+        "Enter, Shift+Enter" to Res.string.app_shortcut_send,
+        "Middle-click, right-click" to Res.string.app_shortcut_tab_clicks,
+    )
+    OcBottomSheet(onDismiss = onDismiss, testTag = "shortcuts_help") {
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            Text(
+                text = stringResource(Res.string.app_shortcuts_title),
+                style = MaterialTheme.typography.titleMedium,
+                color = c.textBase,
+                modifier = Modifier.padding(bottom = OcSpacing.md),
+            )
+            rows.forEach { (keys, description) ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = OcSpacing.xs),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = keys,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = c.textBase,
+                        modifier = Modifier.width(230.dp).padding(end = OcSpacing.md),
+                    )
+                    Text(
+                        text = stringResource(description),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = c.textMuted,
+                    )
+                }
+            }
+        }
     }
 }
 

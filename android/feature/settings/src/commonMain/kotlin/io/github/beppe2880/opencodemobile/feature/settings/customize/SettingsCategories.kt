@@ -199,7 +199,10 @@ val SettingsArea.groups: List<OptionGroup>
             ),
         )
         SettingsArea.LargeScreens -> listOf(
-            OptionGroup(Res.string.settings_group_layout, listOf(SettingOption.SplitView, SettingOption.UnfoldedLayout, SettingOption.ListWidth)),
+            OptionGroup(
+                Res.string.settings_group_layout,
+                listOf(SettingOption.SplitView, SettingOption.UnfoldedLayout, SettingOption.ListWidth, SettingOption.ChatWidth),
+            ),
             OptionGroup(Res.string.settings_group_folding, listOf(SettingOption.UnfoldOpenChat, SettingOption.FoldOpenChat)),
             OptionGroup(Res.string.settings_group_divider, listOf(SettingOption.ListHandle, SettingOption.BackShowsList, SettingOption.ListSwipe)),
         )
@@ -257,6 +260,9 @@ fun visibleAreas(notifications: Boolean, screen: ScreenCapabilities, sharing: Bo
             SettingsArea.Notifications -> notifications
             SettingsArea.Sharing -> sharing
             SettingsArea.LargeScreens -> screen.largeScreen
+            // No key bar, speech recognizer or biometric prompt on a desktop window: their
+            // pages would be empty there (see DESKTOP_HIDDEN_OPTIONS).
+            SettingsArea.Terminal, SettingsArea.VoiceInput, SettingsArea.Security -> !screen.desktop
             else -> true
         }
     }

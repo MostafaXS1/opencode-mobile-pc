@@ -258,6 +258,8 @@ class SessionsViewModel(
             }
             is SessionsEvent.SetSelectedMuted -> setSelectedMuted(event.muted)
             is SessionsEvent.SetArchived -> setArchived(event.session, event.archived)
+            is SessionsEvent.SetSessionRead -> setSessionRead(event.sessionId, event.read)
+            is SessionsEvent.RequestRename -> updateState { it.copy(renaming = event.session) }
             is SessionsEvent.RequestDelete -> updateState { it.copy(deleting = event.session) }
             SessionsEvent.DismissDialog -> updateState { it.copy(renaming = null, deleting = null, bulkDeleteCount = null) }
             is SessionsEvent.ConfirmRename -> rename(event.title)
@@ -972,7 +974,13 @@ class SessionsViewModel(
         if (currentState.unreadSessions == UnreadSessions.Off) return
         val selected = currentState.selectedSessions.filterNot(currentState::isUnread)
         if (selected.isEmpty()) return
-        selected.forEach { unreadStore.setUnread(it.id, true) }
+        markUnread(selected)
+        retainVisibleSelection()
+    }
+
+    /** Marks sessions unread on this device (the server only ever clears the unread state). */
+    private fun markUnread(sessions: List<Session>) {
+        sessions.forEach { unreadStore.setUnread(it.id, true) }
         val marks = unreadStore.unread()
         updateState {
             it.copy(
@@ -980,8 +988,16 @@ class SessionsViewModel(
                 groups = group(sessionList, it.filters, it.waiting.keys, marks),
             )
         }
-        retainVisibleSelection()
         sendEffect(SessionsEffect.ShowMessage(UiText.Resource(Res.string.sessions_mark_unread_local)))
+    }
+
+    private fun setSessionRead(sessionId: String, read: Boolean) {
+        val session = sessionList.firstOrNull { it.id == sessionId } ?: return
+        if (read) {
+            if (currentState.isUnread(session)) markRead(listOf(session))
+        } else if (currentState.unreadSessions != UnreadSessions.Off && !currentState.isUnread(session)) {
+            markUnread(listOf(session))
+        }
     }
 
     private fun deleteSelected() {

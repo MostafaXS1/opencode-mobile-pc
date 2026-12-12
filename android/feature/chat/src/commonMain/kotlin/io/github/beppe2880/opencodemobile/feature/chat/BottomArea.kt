@@ -83,7 +83,7 @@ internal fun BottomArea(
     val editMode = LocalEditMode.current
     Column(
         modifier = Modifier
-            .widthIn(max = OcSpacing.contentMaxWidth)
+            .widthIn(max = state.columnMaxWidth)
             .fillMaxWidth()
             .windowInsetsPadding(WindowInsets.navigationBars)
             .padding(start = OcSpacing.md, end = OcSpacing.md, bottom = OcSpacing.md),

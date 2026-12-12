@@ -256,6 +256,12 @@ sealed interface SessionsEvent {
 
     /** Archives the session or restores it. */
     data class SetArchived(val session: Session, val archived: Boolean) : SessionsEvent
+
+    /** Marks one session read or unread (the context menu; selection uses the bulk events). */
+    data class SetSessionRead(val sessionId: String, val read: Boolean) : SessionsEvent
+
+    /** Opens the rename dialog for one session (the context menu). */
+    data class RequestRename(val session: Session) : SessionsEvent
     data class ConfirmRename(val title: String) : SessionsEvent
     data class RequestDelete(val session: Session) : SessionsEvent
     data object ConfirmDelete : SessionsEvent
