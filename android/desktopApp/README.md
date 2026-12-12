@@ -59,10 +59,13 @@ transcript cache in `~/.cache/opencode-mobile/`.
 - The window uses the existing large-screen layout (chat beside the session list),
   scaled to 85% of the system density by default: the shared UI is sized for touch,
   which reads oversized on a desktop display. **Ctrl+plus/minus** scales it (0.60–1.60,
-  persisted), **Ctrl+0** resets. Minimum window size is 960×620.
+  persisted), **Ctrl+0** resets — handled at window level (an AWT key dispatcher), so
+  they work whatever holds focus, except inside the CEF terminal, which keeps its keys.
+  Minimum window size is 960×620.
 - The session list pane is fixed-width (320dp) on desktop: resizing the window never
   stretches it — below the split width it hides (full-screen chat) and reappears when
-  widened again. Dragging the divider handle resizes it directly (240–520dp).
+  widened again. The divider handle resizes it by dragging (240–520dp) and collapses
+  or brings it back with a click, like on wide screens.
 - Pull-to-refresh and swipe gestures have desktop buttons instead where they matter:
   a **Refresh** button in the sessions header; switching chats is the tab bar below.
   **Right-clicking a session row** opens its context menu (pin, mark read/unread,
@@ -86,7 +89,8 @@ transcript cache in `~/.cache/opencode-mobile/`.
   tab, `ctrl+1–9/0` select tab; plus the GUI standards `Ctrl+N/L/K/P/W/comma`,
   `Ctrl+T`/`Ctrl+`` ` toggle the terminal, `Ctrl+Q` quit, `Esc` back. In the composer,
   **Enter sends, Shift+Enter inserts a newline** (also on backends that deliver Enter
-  as a text commit, via a text-level fallback). TUI-only actions with no GUI seam
+  as a text commit, via a text-level fallback), and **Ctrl+V attaches an image** when
+  the clipboard holds one (a text clipboard still pastes its text). TUI-only actions with no GUI seam
   (model/agent cycling on Tab, rename/delete/pin keys, leader+c/m/g/x/u) are not
   bound; their features live in the chat/menus as before.
 - **Terminal and Mermaid diagrams run in an embedded Chromium (JCEF)**, like the

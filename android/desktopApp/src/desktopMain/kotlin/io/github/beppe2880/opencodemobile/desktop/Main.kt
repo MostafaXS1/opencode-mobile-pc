@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -15,12 +16,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toComposeImageBitmap
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.isCtrlPressed
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -39,7 +34,11 @@ import io.github.beppe2880.opencodemobile.sharedModule
 import org.jetbrains.skia.Image
 import org.koin.core.context.startKoin
 import org.koin.dsl.module
+import java.awt.Component
 import java.awt.Dimension
+import java.awt.KeyEventDispatcher
+import java.awt.KeyboardFocusManager
+import java.awt.event.KeyEvent
 
 /** Desktop updates do not download themselves yet: the notice only links the release notes. */
 private val desktopUpdateModule = module { single<UpdateInstaller> { NoUpdateInstaller } }
@@ -50,6 +49,16 @@ private val desktopUpdateModule = module { single<UpdateInstaller> { NoUpdateIns
  * relative to the system density; the window then fits more of the two-pane layout.
  */
 private const val DESKTOP_DENSITY_SCALE = 0.85f
+
+/** Whether the embedded Chromium (terminal/Mermaid) currently holds keyboard focus. */
+private fun cefHasFocus(): Boolean {
+    var component: Component? = KeyboardFocusManager.getCurrentKeyboardFocusManager().focusOwner
+    while (component != null) {
+        if (component.javaClass.name.contains("cef", ignoreCase = true)) return true
+        component = component.parent
+    }
+    return false
+}
 
 /**
  * Desktop entry point, the counterpart of the Android `MainActivity` and of
@@ -102,32 +111,42 @@ fun main() {
             state = windowState,
         ) {
             LaunchedEffect(Unit) { window.minimumSize = Dimension(960, 620) }
-            val density = LocalDensity.current
-            Box(
-                Modifier.fillMaxSize().onPreviewKeyEvent { event ->
-                    if (!event.isCtrlPressed || event.type != KeyEventType.KeyDown) {
+            // Ctrl+plus/minus/0 zoom and Ctrl+Q quit, whatever holds Compose focus: key
+            // preview handlers only fire while a text field is focused, so these go through
+            // an AWT dispatcher instead (the CEF terminal keeps its keys, see below).
+            DisposableEffect(Unit) {
+                val dispatcher = KeyEventDispatcher { event ->
+                    if (event.id != KeyEvent.KEY_PRESSED || !event.isControlDown || event.isAltDown || event.isMetaDown) {
                         false
-                    } else when (event.key) {
-                        Key.Q -> {
+                    } else if (cefHasFocus()) {
+                        false
+                    } else when (event.keyCode) {
+                        KeyEvent.VK_Q -> {
                             exitApp()
                             true
                         }
-                        Key.Plus, Key.Equals -> {
+                        KeyEvent.VK_PLUS, KeyEvent.VK_EQUALS -> {
                             setDensityScale(densityScale + 0.05f)
                             true
                         }
-                        Key.Minus -> {
+                        KeyEvent.VK_MINUS -> {
                             setDensityScale(densityScale - 0.05f)
                             true
                         }
-                        Key.Zero -> {
+                        KeyEvent.VK_0 -> {
                             setDensityScale(DESKTOP_DENSITY_SCALE)
                             true
                         }
                         else -> false
                     }
-                },
-            ) {
+                }
+                KeyboardFocusManager.getCurrentKeyboardFocusManager().addKeyEventDispatcher(dispatcher)
+                onDispose {
+                    KeyboardFocusManager.getCurrentKeyboardFocusManager().removeKeyEventDispatcher(dispatcher)
+                }
+            }
+            val density = LocalDensity.current
+            Box(Modifier.fillMaxSize()) {
                 CompositionLocalProvider(
                     LocalDensity provides Density(density.density * densityScale, density.fontScale),
                 ) {

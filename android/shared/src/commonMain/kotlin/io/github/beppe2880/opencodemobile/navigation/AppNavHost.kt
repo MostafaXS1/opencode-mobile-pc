@@ -944,10 +944,12 @@ private fun SessionsListDetail(
                 }
             }
             // Drawn over both panes so it can straddle the divider and still receive taps.
+            // On desktop the handle toggles like on wide screens: tap to collapse or bring
+            // the list back, drag to resize it.
             if (appSettings.listPaneHandle) ListPaneHandle(
                 listHidden = hidden,
                 onToggle = { listHidden = !listHidden },
-                resizeOnly = swipeToggles || desktopFormFactor,
+                resizeOnly = swipeToggles,
                 modifier = Modifier
                     .align(Alignment.CenterStart)
                     .offset(x = (listWidth - HandleWidth / 2).coerceAtLeast(0.dp))
@@ -962,7 +964,12 @@ private fun SessionsListDetail(
                                     animatedWidth.snapTo(dropped)
                                     dragWidth = null
                                     if (desktopFormFactor) {
-                                        desktopListWidth = dropped.coerceIn(ListPaneMinWidth, 520.dp).value
+                                        if (dropped < ListPaneMinWidth / 2) {
+                                            listHidden = true
+                                        } else {
+                                            listHidden = false
+                                            desktopListWidth = dropped.coerceIn(ListPaneMinWidth, 520.dp).value
+                                        }
                                     } else if (dropped < ListPaneMinWidth / 2) {
                                         listHidden = true
                                     } else {
@@ -976,7 +983,7 @@ private fun SessionsListDetail(
                         ) { change, amount ->
                             change.consume()
                             val delta = with(density) { amount.toDp() } * if (rtl) -1f else 1f
-                            val dragMin = if (desktopFormFactor) ListPaneMinWidth else 0.dp
+                            val dragMin = 0.dp
                             val dragMax = if (desktopFormFactor) minOf(520.dp, maxListWidth) else maxListWidth
                             dragWidth = ((dragWidth ?: animatedWidth.value) + delta).coerceIn(dragMin, dragMax)
                         }
