@@ -27,13 +27,23 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import io.github.beppe2880.opencodemobile.core.ui.platform.desktopFormFactor
 import io.github.beppe2880.opencodemobile.core.ui.resources.Res
 import io.github.beppe2880.opencodemobile.core.ui.resources.oc_clear
 import io.github.beppe2880.opencodemobile.core.ui.resources.oc_hide_password
@@ -69,10 +79,11 @@ fun OcTextField(
 ) {
     val textStyle = if (mono) OcTheme.mono.code else androidx.compose.material3.MaterialTheme.typography.bodyMedium
     val text = rememberSyncedText(value)
+    val fieldValue = text.sync(value)
     OutlinedTextField(
-        value = text.sync(value),
+        value = fieldValue,
         onValueChange = { text.input(it, onValueChange) },
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().editShortcuts(fieldValue) { text.input(it, onValueChange) },
         enabled = enabled,
         textStyle = textStyle,
         label = label?.let { { Text(it) } },
@@ -90,6 +101,47 @@ fun OcTextField(
         shape = RoundedCornerShape(OcRadius.md),
         colors = ocTextFieldColors(),
     )
+}
+
+/**
+ * Ctrl+A/C/X handled explicitly on desktop: the field's own shortcuts lost their first press
+ * after a focus change there, so select-all, copy and cut are done from the preview event
+ * (paste keeps the platform's own path, which also reads clipboard images elsewhere).
+ */
+@Composable
+private fun Modifier.editShortcuts(fieldValue: TextFieldValue, apply: (TextFieldValue) -> Unit): Modifier {
+    if (!desktopFormFactor) return this
+    val clipboard = LocalClipboardManager.current
+    return onPreviewKeyEvent { event ->
+        if (event.type != KeyEventType.KeyDown || !event.isCtrlPressed || event.isMetaPressed) {
+            false
+        } else when (event.key) {
+            Key.A -> {
+                apply(fieldValue.copy(selection = TextRange(0, fieldValue.text.length)))
+                true
+            }
+            Key.C -> if (fieldValue.selection.collapsed) {
+                false
+            } else {
+                clipboard.setText(AnnotatedString(fieldValue.text.substring(fieldValue.selection.min, fieldValue.selection.max)))
+                true
+            }
+            Key.X -> if (fieldValue.selection.collapsed) {
+                false
+            } else {
+                clipboard.setText(AnnotatedString(fieldValue.text.substring(fieldValue.selection.min, fieldValue.selection.max)))
+                val selection = fieldValue.selection
+                apply(
+                    fieldValue.copy(
+                        text = fieldValue.text.replaceRange(selection.min, selection.max, ""),
+                        selection = TextRange(selection.min),
+                    ),
+                )
+                true
+            }
+            else -> false
+        }
+    }
 }
 
 /** [SyncedText] that falls back to the caller's value when it never echoes the last keystroke. */
@@ -238,11 +290,12 @@ fun OcSearchField(
 ) {
     val c = OcTheme.colors
     val text = rememberSyncedText(value)
+    val fieldValue = text.sync(value)
     OutlinedTextField(
-        value = text.sync(value),
+        value = fieldValue,
         onValueChange = { text.input(it, onValueChange) },
         enabled = enabled,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().editShortcuts(fieldValue) { text.input(it, onValueChange) },
         singleLine = true,
         textStyle = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
         placeholder = { Text(placeholder, style = androidx.compose.material3.MaterialTheme.typography.bodyMedium) },

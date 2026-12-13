@@ -40,6 +40,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Drafts
@@ -397,11 +398,8 @@ fun SessionsScreen(
             }
         },
     ) { padding ->
-        PullToRefreshBox(
-            isRefreshing = state.refreshing,
-            onRefresh = { onEvent(SessionsEvent.Refresh) },
-            modifier = Modifier.fillMaxSize().padding(padding),
-        ) {
+        // No pull gesture on desktop: the header's Refresh button does this instead.
+        val listContent: @Composable () -> Unit = {
             var listWidthPx by remember { mutableIntStateOf(Int.MAX_VALUE) }
             val listState = rememberLazyListState()
             if (inDrawer && selectedSessionId != null) {
@@ -512,6 +510,17 @@ fun SessionsScreen(
                         }
                     }
                 }
+            }
+        }
+        if (desktopFormFactor) {
+            Box(Modifier.fillMaxSize().padding(padding)) { listContent() }
+        } else {
+            PullToRefreshBox(
+                isRefreshing = state.refreshing,
+                onRefresh = { onEvent(SessionsEvent.Refresh) },
+                modifier = Modifier.fillMaxSize().padding(padding),
+            ) {
+                listContent()
             }
         }
     }
@@ -956,6 +965,12 @@ private fun ProjectBar(state: SessionsState, onEvent: (SessionsEvent) -> Unit, e
     val selected = state.directoryFilter?.let(::directoryKey)
     // The selected card is the highlight; the filter keeps its label, so the cards do not move under the finger.
     val cardSelected = cards.any { directoryKey(it.directory) == selected }
+    if (desktopFormFactor) {
+        // On a PC the row of scrolling chips is a phone pattern: one button that opens
+        // a menu of projects at the cursor, like the desktop apps this replaces.
+        DesktopProjectMenu(state, onEvent, enabled, cards, busy, selected)
+        return
+    }
     val rowState = rememberLazyListState()
     // A project picked in the Projects picker comes into view; a tapped card is in view already and stays put.
     LaunchedEffect(selected, cards) {
@@ -1006,6 +1021,110 @@ private fun ProjectBar(state: SessionsState, onEvent: (SessionsEvent) -> Unit, e
                 },
                 modifier = Modifier.testTag("sessions_project_card_${project.id}"),
             )
+        }
+    }
+}
+
+/**
+ * The desktop project filter: a full-width button opening a menu of projects (with the
+ * working/waiting dot each card shows), instead of the phone's scrolling chip row.
+ */
+@Composable
+private fun DesktopProjectMenu(
+    state: SessionsState,
+    onEvent: (SessionsEvent) -> Unit,
+    enabled: Boolean,
+    cards: List<io.github.beppe2880.opencodemobile.core.domain.Project>,
+    busy: Map<String, ProjectBusy>,
+    selected: String?,
+) {
+    val c = OcTheme.colors
+    var expanded by remember { mutableStateOf(false) }
+    val selectedCard = cards.firstOrNull { directoryKey(it.directory) == selected }
+    val label = selectedCard?.displayName ?: state.filterLabel ?: stringResource(Res.string.sessions_all_projects)
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = OcSpacing.gutter, vertical = OcSpacing.xs)
+            .testTag("sessions_project_bar"),
+    ) {
+        OcChip(
+            text = label,
+            onClick = { expanded = true },
+            enabled = enabled,
+            selected = selected != null,
+            leadingIcon = Icons.Outlined.Folder,
+            trailingIcon = Icons.Outlined.ExpandMore,
+            modifier = Modifier.fillMaxWidth().testTag("sessions_project_filter"),
+        )
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            modifier = Modifier.widthIn(max = 340.dp),
+        ) {
+            DropdownMenuItem(
+                text = { Text(stringResource(Res.string.sessions_all_projects), style = MaterialTheme.typography.titleSmall) },
+                leadingIcon = { Icon(Icons.Outlined.Folder, null, tint = c.iconBase, modifier = Modifier.size(18.dp)) },
+                trailingIcon = {
+                    if (selected == null) {
+                        Icon(Icons.Outlined.Check, null, tint = c.iconBase, modifier = Modifier.size(18.dp))
+                    }
+                },
+                onClick = {
+                    expanded = false
+                    onEvent(SessionsEvent.FilterChanged(null))
+                },
+                modifier = Modifier.testTag("sessions_project_card_all"),
+            )
+            cards.forEach { project ->
+                val key = directoryKey(project.directory)
+                val activity = busy[key]
+                DropdownMenuItem(
+                    text = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = project.displayName,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = c.textBase,
+                                maxLines = 1,
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (activity != null) {
+                                Box(
+                                    Modifier
+                                        .size(7.dp)
+                                        .background(
+                                            if (activity == ProjectBusy.Working) c.info.fg else c.warning.fg,
+                                            CircleShape,
+                                        ),
+                                )
+                            }
+                        }
+                    },
+                    leadingIcon = {
+                        Box(
+                            Modifier.size(24.dp).background(c.layer03, CircleShape),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = key.substringAfterLast('/').ifEmpty { "/" },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = c.textBase,
+                            )
+                        }
+                    },
+                    trailingIcon = {
+                        if (key == selected) {
+                            Icon(Icons.Outlined.Check, null, tint = c.iconBase, modifier = Modifier.size(18.dp))
+                        }
+                    },
+                    onClick = {
+                        expanded = false
+                        onEvent(SessionsEvent.FilterChanged(if (key == selected) null else project.directory))
+                    },
+                    modifier = Modifier.testTag("sessions_project_card_${project.id}"),
+                )
+            }
         }
     }
 }

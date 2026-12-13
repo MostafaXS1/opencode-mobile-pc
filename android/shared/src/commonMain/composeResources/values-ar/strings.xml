@@ -17,6 +17,15 @@
     <string name="app_shortcut_back">رجوع</string>
     <string name="app_shortcut_send">إرسال رسالة؛ Shift+Enter لسطر جديد</string>
     <string name="app_shortcut_tab_clicks">انقر بزر وسط على علامة تبويب لإغلاقها؛ وانقر بزر أيمن على جلسة لعرض إجراءاتها</string>
+    <string name="app_shortcut_sidebar">إظهار/إخفاء قائمة الجلسات</string>
+    <string name="app_shortcut_switcher">مبدّل الجلسات السريع</string>
+    <string name="app_quick_switcher_hint">الانتقال إلى جلسة…</string>
+    <string name="app_quick_switcher_empty">لا توجد جلسات مطابقة</string>
+    <string name="app_tab_close">إغلاق علامة التبويب</string>
+    <string name="app_tab_close_others">إغلاق علامات التبويب الأخرى</string>
+    <string name="app_tab_close_right">إغلاق علامات التبويب إلى اليمين</string>
+    <string name="app_tab_reopen">إعادة فتح علامة التبويب المغلقة</string>
+    <string name="app_tab_pop_out">فتح في نافذة جديدة</string>
     <string name="app_show_sessions">إظهار الجلسات</string>
     <string name="app_session_drawer">قائمة المحادثات</string>
     <string name="app_share_needs_server">اتصل بخادم لبدء جلسة بالمحتوى المشارَك. سيبقى المحتوى هنا حتى ذلك الحين.</string>

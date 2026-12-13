@@ -762,6 +762,12 @@ data class AppSettings(
     val chatWidth: ChatWidth = ChatWidth.Standard,
     /** Desktop only: the app's own title bar and window frame instead of the system's. */
     val customWindowDecorations: Boolean = false,
+    /** Desktop only: width of the session list pane beside the chat, in dp; null for the default. */
+    val sidebarWidthDp: Float? = null,
+    /** Desktop only: sessions open as tabs, in open order (restored at launch). */
+    val openSessionTabs: List<String> = emptyList(),
+    /** Desktop only: the tab active at the last close. */
+    val activeSessionTab: String? = null,
     /** With [splitView]: a handle on the divider hides the list or resizes it by dragging. */
     val listPaneHandle: Boolean = true,
     /**

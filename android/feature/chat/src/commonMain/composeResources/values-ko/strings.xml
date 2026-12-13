@@ -180,6 +180,7 @@
     <string name="chat_action_fork">여기서 분기</string>
     <string name="chat_action_fork_hint">이 메시지 이전 기록으로 새 세션을 엽니다. 현재 세션은 그대로 유지됩니다</string>
     <string name="chat_action_copy">텍스트 복사</string>
+    <string name="chat_action_quote">인용</string>
     <string name="chat_form_title">에이전트의 질문</string>
     <string name="chat_form_submit">답변 보내기</string>
     <string name="chat_form_dismiss">닫기</string>
@@ -195,6 +196,8 @@
     <string name="chat_open_file">파일 열기</string>
     <string name="chat_more">추가 옵션</string>
     <string name="chat_mcps">MCP 서버</string>
+    <string name="chat_open_folder">파일 관리자에서 폴더 열기</string>
+    <string name="chat_open_terminal_here">여기서 터미널 열기</string>
     <string name="chat_pin">고정</string>
     <string name="chat_unpin">고정 해제</string>
     <string name="chat_pinned">고정됨</string>

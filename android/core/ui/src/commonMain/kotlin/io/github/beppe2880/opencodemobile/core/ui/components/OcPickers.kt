@@ -307,12 +307,24 @@ private const val RECENT = "\u0000recent"
 /** [title] is the provider display name; null for the localized "Recent" section. */
 private data class ModelSection(val key: String, val title: String?, val models: List<ModelInfo>)
 
+/**
+ * Loose search over a model's text: every query word must appear somewhere in it, in any
+ * order and across fields, so "Gemini Argon" finds "Gemini 4 Argon" and "google gemini"
+ * finds Google's models. Separators are ignored, so "gpt5" also finds "gpt-5".
+ */
+private fun looseModelMatch(model: ModelInfo, query: String): Boolean {
+    val tokens = query.lowercase().replace(Regex("[^a-z0-9]+"), " ").split(" ").filter { it.isNotEmpty() }
+    if (tokens.isEmpty()) return true
+    val haystack = (model.name + " " + model.providerName + " " + model.ref.key)
+        .lowercase().replace(Regex("[^a-z0-9]+"), " ")
+    if (tokens.all { haystack.contains(it) }) return true
+    val compact = haystack.replace(" ", "")
+    return tokens.all { compact.contains(it) }
+}
+
 private fun modelSections(models: List<ModelInfo>, recent: List<ModelRef>, query: String): List<ModelSection> {
-    val q = query.trim().lowercase()
-    val visible = models.filter { it.enabled }.filter {
-        q.isEmpty() || it.name.lowercase().contains(q) || it.ref.key.lowercase().contains(q) ||
-            it.providerName.lowercase().contains(q)
-    }
+    val q = query.trim()
+    val visible = models.filter { it.enabled }.filter { looseModelMatch(it, q) }
     val recentKeys = recent.map { it.key }.distinct()
     val recentModels = recentKeys.mapNotNull { key -> visible.firstOrNull { it.ref.key == key } }
     val byProvider = visible.groupBy { it.providerId }.entries.sortedBy { it.value.first().providerName.lowercase() }

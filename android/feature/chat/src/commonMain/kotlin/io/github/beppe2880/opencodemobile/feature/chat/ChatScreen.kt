@@ -27,12 +27,14 @@ import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Difference
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Hub
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.LinkOff
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.SmartToy
 import androidx.compose.material.icons.outlined.Terminal
+import androidx.compose.material.icons.outlined.VpnKey
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -81,6 +83,7 @@ import io.github.beppe2880.opencodemobile.core.ui.components.OcDivider
 import io.github.beppe2880.opencodemobile.core.ui.components.OcEmptyState
 import io.github.beppe2880.opencodemobile.core.ui.components.OcErrorState
 import io.github.beppe2880.opencodemobile.core.ui.components.OcIconButton
+import io.github.beppe2880.opencodemobile.core.ui.components.OcListRow
 import io.github.beppe2880.opencodemobile.core.ui.components.OcModelPicker
 import io.github.beppe2880.opencodemobile.core.ui.components.OcPulsingDot
 import io.github.beppe2880.opencodemobile.core.ui.components.OcTextInputDialog
@@ -106,9 +109,11 @@ import io.github.beppe2880.opencodemobile.feature.chat.resources.chat_delete_tit
 import io.github.beppe2880.opencodemobile.feature.chat.resources.chat_empty_message
 import io.github.beppe2880.opencodemobile.feature.chat.resources.chat_empty_title
 import io.github.beppe2880.opencodemobile.feature.chat.resources.chat_error_title
+import io.github.beppe2880.opencodemobile.feature.chat.resources.chat_mcps
 import io.github.beppe2880.opencodemobile.feature.chat.resources.chat_more
 import io.github.beppe2880.opencodemobile.feature.chat.resources.chat_muted
 import io.github.beppe2880.opencodemobile.feature.chat.resources.chat_pinned
+import io.github.beppe2880.opencodemobile.feature.chat.resources.chat_providers
 import io.github.beppe2880.opencodemobile.feature.chat.resources.chat_rename
 import io.github.beppe2880.opencodemobile.feature.chat.resources.chat_rename_label
 import io.github.beppe2880.opencodemobile.feature.chat.resources.chat_running_unassigned_count
@@ -270,7 +275,27 @@ internal fun ChatScreen(
                 onSelectVariant = { onEvent(ChatEvent.SelectVariant(it)) },
                 providerMark = { id, name -> ProviderMark(id, name, size = 20.dp) },
                 onDone = if (state.closeModelPickerOnSelect) null else ({ onEvent(ChatEvent.ModelSheet(false)) }),
-                modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars),
+                modifier = Modifier.weight(1f, fill = false).windowInsetsPadding(WindowInsets.navigationBars),
+            )
+            // Connecting a provider (or an MCP server) is one tap from picking its model.
+            OcDivider()
+            OcListRow(
+                title = stringResource(Res.string.chat_providers),
+                onClick = {
+                    onEvent(ChatEvent.ModelSheet(false))
+                    onEvent(ChatEvent.OpenProviders)
+                },
+                leading = { Icon(Icons.Outlined.VpnKey, null, tint = c.iconBase) },
+                modifier = Modifier.testTag("chat_model_sheet_providers"),
+            )
+            OcListRow(
+                title = stringResource(Res.string.chat_mcps),
+                onClick = {
+                    onEvent(ChatEvent.ModelSheet(false))
+                    onEvent(ChatEvent.OpenMcps)
+                },
+                leading = { Icon(Icons.Outlined.Hub, null, tint = c.iconBase) },
+                modifier = Modifier.testTag("chat_model_sheet_mcps"),
             )
         }
     }

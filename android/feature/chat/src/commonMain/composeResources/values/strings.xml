@@ -190,6 +190,7 @@
     <string name="chat_action_fork">Fork from here</string>
     <string name="chat_action_fork_hint">Opens a new session with the history before this message; this one stays as it is</string>
     <string name="chat_action_copy">Copy text</string>
+    <string name="chat_action_quote">Quote</string>
     <string name="chat_form_title">Question from the agent</string>
     <string name="chat_form_submit">Send answer</string>
     <string name="chat_form_dismiss">Dismiss</string>
@@ -206,6 +207,8 @@
     <string name="chat_open_file">Open file</string>
     <string name="chat_more">More options</string>
     <string name="chat_mcps">MCP servers</string>
+    <string name="chat_open_folder">Open folder in file manager</string>
+    <string name="chat_open_terminal_here">Open terminal here</string>
     <string name="chat_pin">Pin</string>
     <string name="chat_unpin">Unpin</string>
     <string name="chat_pinned">Pinned</string>

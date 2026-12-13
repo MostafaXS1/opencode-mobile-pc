@@ -17,6 +17,15 @@
     <string name="app_shortcut_back">Volver</string>
     <string name="app_shortcut_send">Enviar un mensaje; Mayús+Intro para una línea nueva</string>
     <string name="app_shortcut_tab_clicks">Clic central en una pestaña para cerrarla; clic derecho en una sesión para sus acciones</string>
+    <string name="app_shortcut_sidebar">Mostrar u ocultar la lista de sesiones</string>
+    <string name="app_shortcut_switcher">Cambiador rápido de sesión</string>
+    <string name="app_quick_switcher_hint">Saltar a una sesión…</string>
+    <string name="app_quick_switcher_empty">Ninguna sesión coincide</string>
+    <string name="app_tab_close">Cerrar pestaña</string>
+    <string name="app_tab_close_others">Cerrar las demás pestañas</string>
+    <string name="app_tab_close_right">Cerrar las pestañas a la derecha</string>
+    <string name="app_tab_reopen">Reabrir la pestaña cerrada</string>
+    <string name="app_tab_pop_out">Abrir en ventana nueva</string>
     <string name="app_show_sessions">Mostrar sesiones</string>
     <string name="app_session_drawer">Lista de chats</string>
     <string name="app_share_needs_server">Conéctate a un servidor para iniciar una sesión con el contenido compartido. Hasta entonces, espera aquí.</string>

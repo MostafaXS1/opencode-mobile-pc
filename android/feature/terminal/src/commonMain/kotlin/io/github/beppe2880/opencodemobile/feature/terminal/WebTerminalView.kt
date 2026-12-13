@@ -201,6 +201,6 @@ internal fun OcColors.xtermTheme(): String {
         "brightBlack", "brightRed", "brightGreen", "brightYellow", "brightBlue", "brightMagenta", "brightCyan", "brightWhite",
     )
     val ansi = names.zip(terminalAnsi).joinToString(",") { (name, color) -> "$name:${css(color)}" }
-    return "{background:${css(bgDeep)},foreground:${css(textBase)},cursor:${css(textBase)}," +
+    return "{background:${css(bgBase)},foreground:${css(textBase)},cursor:${css(textBase)}," +
         "selectionBackground:${css(bgAccent, alpha = "66")},$ansi}"
 }

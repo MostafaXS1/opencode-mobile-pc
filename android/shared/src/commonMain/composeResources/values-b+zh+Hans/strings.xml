@@ -17,6 +17,15 @@
     <string name="app_shortcut_back">返回</string>
     <string name="app_shortcut_send">发送消息；Shift+Enter 换行</string>
     <string name="app_shortcut_tab_clicks">中键点击标签页将其关闭；在会话上点右键打开其操作菜单</string>
+    <string name="app_shortcut_sidebar">显示或隐藏会话列表</string>
+    <string name="app_shortcut_switcher">快速切换会话</string>
+    <string name="app_quick_switcher_hint">跳转到会话…</string>
+    <string name="app_quick_switcher_empty">没有匹配的会话</string>
+    <string name="app_tab_close">关闭标签页</string>
+    <string name="app_tab_close_others">关闭其他标签页</string>
+    <string name="app_tab_close_right">关闭右侧标签页</string>
+    <string name="app_tab_reopen">重新打开已关闭的标签页</string>
+    <string name="app_tab_pop_out">在新窗口中打开</string>
     <string name="app_show_sessions">显示会话</string>
     <string name="app_session_drawer">聊天列表</string>
     <string name="app_share_needs_server">连接服务器以使用分享的内容开始会话。在此之前，内容会保留在这里。</string>

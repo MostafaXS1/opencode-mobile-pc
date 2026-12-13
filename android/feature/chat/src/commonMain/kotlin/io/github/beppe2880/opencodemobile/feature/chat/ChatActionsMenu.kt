@@ -14,6 +14,7 @@ import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.Compress
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DriveFileRenameOutline
+import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.FolderCopy
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Hub
@@ -22,6 +23,7 @@ import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material.icons.outlined.Unarchive
 import androidx.compose.material.icons.outlined.VpnKey
 import androidx.compose.material3.DropdownMenu
@@ -61,6 +63,8 @@ import io.github.beppe2880.opencodemobile.feature.chat.resources.chat_menu_histo
 import io.github.beppe2880.opencodemobile.feature.chat.resources.chat_menu_tools
 import io.github.beppe2880.opencodemobile.feature.chat.resources.chat_mute
 import io.github.beppe2880.opencodemobile.feature.chat.resources.chat_new
+import io.github.beppe2880.opencodemobile.feature.chat.resources.chat_open_folder
+import io.github.beppe2880.opencodemobile.feature.chat.resources.chat_open_terminal_here
 import io.github.beppe2880.opencodemobile.feature.chat.resources.chat_pin
 import io.github.beppe2880.opencodemobile.feature.chat.resources.chat_providers
 import io.github.beppe2880.opencodemobile.feature.chat.resources.chat_redo
@@ -158,6 +162,26 @@ internal fun ChatActionsMenu(
         MenuAction(
             stringResource(UiRes.string.oc_browse_files), Icons.Outlined.FolderOpen, "chat_menu_browse_files", state.directory.isNotBlank(),
         ) { act(ChatEvent.BrowseFiles) }
+        if (externalOpenSupported) {
+            MenuAction(
+                stringResource(Res.string.chat_open_folder),
+                Icons.Outlined.Folder,
+                "chat_menu_open_folder",
+                state.directory.isNotBlank(),
+            ) {
+                onDismiss()
+                openFolderExternally(state.directory)
+            }
+            MenuAction(
+                stringResource(Res.string.chat_open_terminal_here),
+                Icons.Outlined.Terminal,
+                "chat_menu_open_terminal",
+                state.directory.isNotBlank(),
+            ) {
+                onDismiss()
+                openTerminalExternally(state.directory)
+            }
+        }
         MenuAction(stringResource(Res.string.chat_providers), Icons.Outlined.VpnKey, "chat_providers_menu_item", ready) { act(ChatEvent.OpenProviders) }
         MenuAction(stringResource(Res.string.chat_mcps), Icons.Outlined.Hub, "chat_mcps_menu_item", ready) { act(ChatEvent.OpenMcps) }
         if (onOpenWorktrees != null) {

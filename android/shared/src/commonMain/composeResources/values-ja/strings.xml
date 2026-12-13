@@ -17,6 +17,15 @@
     <string name="app_shortcut_back">戻る</string>
     <string name="app_shortcut_send">メッセージを送信; Shift+Enter で改行</string>
     <string name="app_shortcut_tab_clicks">タブを中クリックして閉じる; セッションを右クリックして操作を表示</string>
+    <string name="app_shortcut_sidebar">セッション一覧を表示/非表示</string>
+    <string name="app_shortcut_switcher">セッションのクイックスイッチ</string>
+    <string name="app_quick_switcher_hint">セッションへジャンプ…</string>
+    <string name="app_quick_switcher_empty">一致するセッションはありません</string>
+    <string name="app_tab_close">タブを閉じる</string>
+    <string name="app_tab_close_others">他のタブを閉じる</string>
+    <string name="app_tab_close_right">右側のタブを閉じる</string>
+    <string name="app_tab_reopen">閉じたタブを開き直す</string>
+    <string name="app_tab_pop_out">新しいウィンドウで開く</string>
     <string name="app_show_sessions">セッションを表示</string>
     <string name="app_session_drawer">チャット一覧</string>
     <string name="app_share_needs_server">共有された内容でセッションを開始するには、サーバーに接続してください。それまではここで待機します。</string>

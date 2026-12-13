@@ -49,6 +49,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Tray
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowDecoration
 import androidx.compose.ui.window.WindowPlacement
@@ -58,14 +59,17 @@ import androidx.compose.ui.window.rememberWindowState
 import io.github.beppe2880.opencodemobile.OpenCodeApp
 import io.github.beppe2880.opencodemobile.api.OpenCodeApiVersion
 import io.github.beppe2880.opencodemobile.core.data.di.dataModule
-import io.github.beppe2880.opencodemobile.core.domain.NoUpdateInstaller
 import io.github.beppe2880.opencodemobile.core.domain.ServerRepository
 import io.github.beppe2880.opencodemobile.core.domain.SettingsRepository
 import io.github.beppe2880.opencodemobile.core.domain.UpdateInstaller
+import io.github.beppe2880.opencodemobile.core.ui.platform.DesktopActions
 import io.github.beppe2880.opencodemobile.core.ui.platform.DesktopKeyStroke
 import io.github.beppe2880.opencodemobile.core.ui.platform.DesktopKeyboard
+import io.github.beppe2880.opencodemobile.core.ui.platform.LocalDesktopActions
 import io.github.beppe2880.opencodemobile.core.ui.platform.LocalDesktopKeyboard
+import io.github.beppe2880.opencodemobile.core.ui.platform.LocalTerminalVisibility
 import io.github.beppe2880.opencodemobile.core.ui.platform.LocalTitleBarSlot
+import io.github.beppe2880.opencodemobile.core.ui.platform.TerminalVisibility
 import io.github.beppe2880.opencodemobile.core.ui.platform.TitleBarSlot
 import io.github.beppe2880.opencodemobile.core.ui.theme.OcTheme
 import io.github.beppe2880.opencodemobile.core.ui.theme.isDark
@@ -83,8 +87,11 @@ import java.awt.Point
 import java.awt.event.KeyEvent
 import kotlin.math.roundToInt
 
-/** Desktop updates do not download themselves yet: the notice only links the release notes. */
-private val desktopUpdateModule = module { single<UpdateInstaller> { NoUpdateInstaller } }
+/**
+ * Updates are read from this fork's GitHub releases; the AppImage build downloads and swaps
+ * in its own image (see DesktopUpdateInstaller), deb/rpm builds link to the release page.
+ */
+private val desktopUpdateModule = module { single<UpdateInstaller> { DesktopUpdateInstaller() } }
 
 /**
  * The shared UI is sized for touch (48dp targets, phone densities). On a desktop display
@@ -162,10 +169,11 @@ private fun cefHasFocus(): Boolean {
 @OptIn(ExperimentalComposeUiApi::class)
 fun main() {
     val version = System.getProperty("opencodeMobile.version") ?: "dev"
+    val runningInAppImage = !System.getenv("APPIMAGE").isNullOrBlank()
     val appInfo = AppInfo(
         versionName = version,
         apiVersion = OpenCodeApiVersion.OPENCODE,
-        updateTarget = UpdateTarget(releaseHasDownload = false),
+        updateTarget = UpdateTarget(releaseHasDownload = true, downloadsInApp = runningInAppImage),
     )
     val koin = startKoin { modules(dataModule, sharedModule(appInfo), desktopUpdateModule) }.koin
     val servers = koin.get<ServerRepository>()
@@ -193,6 +201,10 @@ fun main() {
 
         val exitApp: () -> Unit = { exitApplication() }
         val desktopKeyboard = remember { DesktopKeyboard() }
+        // Actions the tray (and later, notifications) ask the shared app to perform, and
+        // whether a terminal is showing (which makes the terminal own the keyboard).
+        val desktopActions = remember { DesktopActions() }
+        val terminalVisibility = remember { TerminalVisibility() }
 
         // The bundled app icon (same PNG the packaging uses): without it the window
         // shows the default JDK icon.
@@ -210,6 +222,15 @@ fun main() {
                 java.util.prefs.Preferences.userRoot().node("opencode-mobile/settings")
                     .getBoolean("custom_window_decorations", false)
             }.getOrDefault(false)
+        }
+        // The system tray: starts a new session or brings the window back without
+        // hunting through open windows. No-ops where the desktop has no tray.
+        if (windowIcon != null) {
+            Tray(icon = windowIcon, tooltip = "OpenCode", onAction = { windowState.isMinimized = false }) {
+                Item(text = "New session") { desktopActions.requestNewSession() }
+                Item(text = "Show window") { windowState.isMinimized = false }
+                Item(text = "Quit OpenCode") { exitApplication() }
+            }
         }
         Window(
             onCloseRequest = ::exitApplication,
@@ -261,8 +282,8 @@ fun main() {
                 val strokeDispatcher = KeyEventDispatcher { event ->
                     if (event.id != KeyEvent.KEY_PRESSED) {
                         false
-                    } else if (cefHasFocus() && !(event.isControlDown && event.keyCode == KeyEvent.VK_BACK_QUOTE)) {
-                        // The terminal owns its keys; only Ctrl+` still toggles it closed.
+                    } else if (terminalVisibility.open && !(event.isControlDown && event.keyCode == KeyEvent.VK_BACK_QUOTE)) {
+                        // A terminal is showing and owns its keys; only Ctrl+` still toggles it closed.
                         leaderArmed = false
                         false
                     } else {
@@ -304,6 +325,8 @@ fun main() {
                     LocalDensity provides Density(density.density * densityScale, density.fontScale),
                     LocalTitleBarSlot provides titleBarSlot,
                     LocalDesktopKeyboard provides desktopKeyboard,
+                    LocalDesktopActions provides desktopActions,
+                    LocalTerminalVisibility provides terminalVisibility,
                 ) {
                     Column(Modifier.fillMaxSize()) {
                         if (customDecorations) {

@@ -18,21 +18,29 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Cancel
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DragIndicator
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Keyboard
+import androidx.compose.material.icons.outlined.OpenInNew
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -44,6 +52,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -66,6 +76,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.isTertiaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -76,6 +87,7 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -91,6 +103,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import io.github.beppe2880.opencodemobile.core.domain.DEFAULT_LIST_PANE_FRACTION
 import io.github.beppe2880.opencodemobile.core.domain.ServerRepository
+import io.github.beppe2880.opencodemobile.core.domain.Session
 import io.github.beppe2880.opencodemobile.core.domain.SessionRepository
 import io.github.beppe2880.opencodemobile.core.domain.SettingsArea
 import io.github.beppe2880.opencodemobile.core.domain.SettingsPart
@@ -102,12 +115,19 @@ import io.github.beppe2880.opencodemobile.core.ui.components.OcBottomSheet
 import io.github.beppe2880.opencodemobile.core.ui.components.OcButton
 import io.github.beppe2880.opencodemobile.core.ui.components.OcButtonVariant
 import io.github.beppe2880.opencodemobile.core.ui.components.OcEmptyState
+import io.github.beppe2880.opencodemobile.core.ui.components.OcSearchField
 import io.github.beppe2880.opencodemobile.core.ui.components.OcSharedContent
 import io.github.beppe2880.opencodemobile.core.ui.components.editable
+import io.github.beppe2880.opencodemobile.core.ui.platform.DesktopKeyStroke
+import io.github.beppe2880.opencodemobile.core.ui.platform.LocalDesktopActions
+import io.github.beppe2880.opencodemobile.core.ui.platform.LocalDesktopKeyboard
+import io.github.beppe2880.opencodemobile.core.ui.platform.LocalPopOutSession
+import io.github.beppe2880.opencodemobile.core.ui.platform.LocalTerminalVisibility
 import io.github.beppe2880.opencodemobile.core.ui.platform.LocalTitleBarSlot
 import io.github.beppe2880.opencodemobile.core.ui.platform.OcBackHandler
 import io.github.beppe2880.opencodemobile.core.ui.platform.desktopFormFactor
 import io.github.beppe2880.opencodemobile.core.ui.resources.oc_close
+import io.github.beppe2880.opencodemobile.core.ui.text.relativeTime
 import io.github.beppe2880.opencodemobile.core.ui.theme.OcRadius
 import io.github.beppe2880.opencodemobile.core.ui.theme.OcSpacing
 import io.github.beppe2880.opencodemobile.core.ui.theme.OcTheme
@@ -137,6 +157,8 @@ import io.github.beppe2880.opencodemobile.feature.settings.whatsnew.WhatsNewRout
 import io.github.beppe2880.opencodemobile.feature.terminal.TerminalRoute
 import io.github.beppe2880.opencodemobile.shared.resources.Res
 import io.github.beppe2880.opencodemobile.shared.resources.app_hide_sessions
+import io.github.beppe2880.opencodemobile.shared.resources.app_quick_switcher_empty
+import io.github.beppe2880.opencodemobile.shared.resources.app_quick_switcher_hint
 import io.github.beppe2880.opencodemobile.shared.resources.app_select_session
 import io.github.beppe2880.opencodemobile.shared.resources.app_select_session_message
 import io.github.beppe2880.opencodemobile.shared.resources.app_session_drawer
@@ -151,17 +173,26 @@ import io.github.beppe2880.opencodemobile.shared.resources.app_shortcut_reopen_t
 import io.github.beppe2880.opencodemobile.shared.resources.app_shortcut_send
 import io.github.beppe2880.opencodemobile.shared.resources.app_shortcut_sessions
 import io.github.beppe2880.opencodemobile.shared.resources.app_shortcut_settings
+import io.github.beppe2880.opencodemobile.shared.resources.app_shortcut_sidebar
 import io.github.beppe2880.opencodemobile.shared.resources.app_shortcut_switch_tab
+import io.github.beppe2880.opencodemobile.shared.resources.app_shortcut_switcher
 import io.github.beppe2880.opencodemobile.shared.resources.app_shortcut_tab_clicks
 import io.github.beppe2880.opencodemobile.shared.resources.app_shortcut_terminal
 import io.github.beppe2880.opencodemobile.shared.resources.app_shortcut_zoom
 import io.github.beppe2880.opencodemobile.shared.resources.app_shortcuts_title
 import io.github.beppe2880.opencodemobile.shared.resources.app_show_sessions
+import io.github.beppe2880.opencodemobile.shared.resources.app_tab_close
+import io.github.beppe2880.opencodemobile.shared.resources.app_tab_close_others
+import io.github.beppe2880.opencodemobile.shared.resources.app_tab_close_right
+import io.github.beppe2880.opencodemobile.shared.resources.app_tab_pop_out
+import io.github.beppe2880.opencodemobile.shared.resources.app_tab_reopen
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
+import kotlin.math.roundToInt
+import kotlin.time.Clock
 import io.github.beppe2880.opencodemobile.core.ui.resources.Res as UiRes
 
 @Serializable
@@ -300,7 +331,9 @@ fun AppNavHost(
     var wasSplit by rememberSaveable { mutableStateOf<Boolean?>(null) }
     var waitingForChat by rememberSaveable { mutableStateOf(false) }
     // Handed to the session list, which selects it and clears it.
-    var pendingSelection by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingSelection by rememberSaveable {
+        mutableStateOf(appSettings.activeSessionTab?.takeIf { it in appSettings.openSessionTabs })
+    }
     val topEntry by navController.currentBackStackEntryAsState()
     LaunchedEffect(split, topEntry) {
         val now = split ?: return@LaunchedEffect
@@ -316,13 +349,14 @@ fun AppNavHost(
     }
 
     val sessionsRepository = koinInject<SessionRepository>()
+    val settingsRepository = koinInject<SettingsRepository>()
 
     // Open-session tabs (desktop): every chat that is opened becomes a tab, in open
     // order, mirroring the TUI's session tabs (ctrl+tab next, <leader>w close,
     // ctrl+shift+t reopen, ctrl+1-9/0 select).
-    var openedTabs by rememberSaveable { mutableStateOf<List<String>>(emptyList()) }
+    var openedTabs by rememberSaveable { mutableStateOf(appSettings.openSessionTabs) }
     var closedTabs by remember { mutableStateOf<List<String>>(emptyList()) }
-    var activeSplitSession by rememberSaveable { mutableStateOf<String?>(null) }
+    var activeSplitSession by rememberSaveable { mutableStateOf(appSettings.activeSessionTab) }
     val chatSessionId = if (topEntry?.destination?.hasRoute<ChatDestination>() == true) {
         runCatching { topEntry?.toRoute<ChatDestination>()?.sessionId }.getOrNull()
     } else {
@@ -338,6 +372,14 @@ fun AppNavHost(
     }
 
     val activeTabId = chatSessionId ?: activeSplitSession?.takeIf { it in openedTabs }
+
+    // Desktop tabs survive a restart: written back whenever they change.
+    LaunchedEffect(openedTabs, activeTabId) {
+        val saved = settingsRepository.settings.value
+        if (saved.openSessionTabs != openedTabs || saved.activeSessionTab != activeTabId) {
+            settingsRepository.update { it.copy(openSessionTabs = openedTabs, activeSessionTab = activeTabId) }
+        }
+    }
 
     var tabTitles by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     LaunchedEffect(openedTabs) {
@@ -389,6 +431,23 @@ fun AppNavHost(
     fun closeActiveTab(): Boolean =
         activeTabId?.let { closeTab(it) } ?: navController.popBackStack()
 
+    fun closeOtherTabs(id: String) {
+        val others = openedTabs.filter { it != id }
+        if (others.isEmpty()) return
+        closedTabs = (closedTabs + others).takeLast(20)
+        openedTabs = listOf(id)
+        openTab(id)
+    }
+
+    fun closeTabsToRight(id: String) {
+        val index = openedTabs.indexOf(id)
+        if (index < 0) return
+        val closed = openedTabs.drop(index + 1)
+        if (closed.isEmpty()) return
+        closedTabs = (closedTabs + closed).takeLast(20)
+        openedTabs = openedTabs.take(index + 1)
+    }
+
     fun cycleTab(direction: Int) {
         if (openedTabs.isEmpty()) {
             scope.launch {
@@ -416,11 +475,29 @@ fun AppNavHost(
         return true
     }
 
+    // In the split layout the terminal can open beside the chat instead of full screen.
+    var splitTerminalDir by remember { mutableStateOf<String?>(null) }
+
+    // While a terminal (full-screen or split) is shown it owns the keyboard: the desktop
+    // host stands its window-level shortcuts down (except the terminal-close toggle).
+    val terminalVisibility = LocalTerminalVisibility.current
+    val terminalRouteOpen = topEntry?.destination?.hasRoute<TerminalDestination>() == true
+    SideEffect { terminalVisibility.open = terminalRouteOpen || splitTerminalDir != null }
+
+    fun openTerminalIn(directory: String) {
+        val wide = width?.let { appSettings.showsSplit(it >= ListDetailMinWidth) } ?: false
+        if (wide && activeSplitSession != null) {
+            splitTerminalDir = directory
+        } else {
+            navController.navigate(TerminalDestination(directory))
+        }
+    }
+
     fun openTerminalForActive() {
         val sessionId = chatSessionId ?: activeTabId ?: return
         scope.launch {
             val directory = sessionsRepository.get(sessionId).getOrNull()?.directory
-            if (directory != null) navController.navigate(TerminalDestination(directory))
+            if (directory != null) openTerminalIn(directory)
         }
     }
 
@@ -434,6 +511,16 @@ fun AppNavHost(
     // keyboard: only the toggle closes it, everything else goes to the shell.
     var leaderMode by remember { mutableStateOf(false) }
     var showShortcutsHelp by remember { mutableStateOf(false) }
+    var showQuickSwitcher by remember { mutableStateOf(false) }
+    // The session list beside the chat, collapsed by the pane handle, a swipe, or Ctrl+B.
+    var listHidden by rememberSaveable { mutableStateOf(false) }
+    val desktopActions = LocalDesktopActions.current
+    LaunchedEffect(desktopActions) {
+        desktopActions.newSessionRequests.collect {
+            navController.popBackStack(SessionsDestination, inclusive = false)
+            pendingNewSession = true
+        }
+    }
     LaunchedEffect(leaderMode) {
         if (leaderMode) {
             delay(2000)
@@ -441,12 +528,12 @@ fun AppNavHost(
         }
     }
 
-    fun handleDesktopShortcut(event: androidx.compose.ui.input.key.KeyEvent): Boolean {
-        if (!desktopFormFactor || !hasActiveServer || event.type != KeyEventType.KeyDown) return false
+    fun handleDesktopShortcut(stroke: DesktopKeyStroke): Boolean {
+        if (!desktopFormFactor || !hasActiveServer) return false
         val terminalOpen = navController.currentDestination?.hasRoute<TerminalDestination>() == true
-        val ctrl = event.isCtrlPressed && !event.isMetaPressed
+        val ctrl = stroke.ctrl && !stroke.meta
         if (terminalOpen) {
-            if (ctrl && event.key == Key.Grave) {
+            if (ctrl && stroke.key == Key.Grave) {
                 navController.popBackStack()
                 return true
             }
@@ -454,7 +541,7 @@ fun AppNavHost(
         }
         if (leaderMode) {
             leaderMode = false
-            return when (event.key) {
+            return when (stroke.key) {
                 Key.N -> {
                     navController.popBackStack(SessionsDestination, inclusive = false)
                     pendingNewSession = true
@@ -483,12 +570,12 @@ fun AppNavHost(
                 else -> false
             }
         }
-        if (ctrl && event.key == Key.X) {
+        if (ctrl && stroke.key == Key.X) {
             leaderMode = true
             return true
         }
-        if (!ctrl && event.isAltPressed && !event.isMetaPressed) {
-            return when (event.key) {
+        if (!ctrl && stroke.alt && !stroke.meta) {
+            return when (stroke.key) {
                 Key.DirectionDown -> {
                     cycleTab(1)
                     true
@@ -501,32 +588,40 @@ fun AppNavHost(
             }
         }
         if (!ctrl) {
-            return event.key == Key.Escape && navController.popBackStack()
+            return stroke.key == Key.Escape && navController.popBackStack()
         }
         return when {
-            event.key == Key.Tab -> {
-                cycleTab(if (event.isShiftPressed) -1 else 1)
+            stroke.key == Key.Tab -> {
+                cycleTab(if (stroke.shift) -1 else 1)
                 true
             }
-            event.key == Key.Slash -> {
+            stroke.key == Key.Slash -> {
                 showShortcutsHelp = true
                 true
             }
-            event.isShiftPressed && event.key == Key.T -> reopenClosedTab()
-            else -> when (event.key) {
+            stroke.shift && stroke.key == Key.T -> reopenClosedTab()
+            else -> when (stroke.key) {
                 Key.N -> {
                     navController.popBackStack(SessionsDestination, inclusive = false)
                     pendingNewSession = true
                     true
                 }
-                Key.L, Key.K, Key.P, Key.O -> navController.popBackStack(SessionsDestination, inclusive = false)
+                Key.K -> {
+                    showQuickSwitcher = true
+                    true
+                }
+                Key.L, Key.P, Key.O -> navController.popBackStack(SessionsDestination, inclusive = false)
+                Key.B -> {
+                    listHidden = !listHidden
+                    true
+                }
                 Key.W -> closeActiveTab()
                 Key.Comma -> {
                     navController.navigate(SettingsDestination()) { launchSingleTop = true }
                     true
                 }
                 Key.T, Key.Grave -> {
-                    openTerminalForActive()
+                    if (splitTerminalDir != null) splitTerminalDir = null else openTerminalForActive()
                     true
                 }
                 Key.One -> selectTabIndex(0)
@@ -544,12 +639,11 @@ fun AppNavHost(
         }
     }
 
-    // Preview handlers only fire when a descendant holds focus, so on desktop the
-    // root itself takes focus at startup (text fields take over when clicked, and
-    // the preview traversal from the window still passes through here first).
-    val shortcutFocus = remember { FocusRequester() }
-    LaunchedEffect(desktopFormFactor) {
-        if (desktopFormFactor) runCatching { shortcutFocus.requestFocus() }
+    // Strokes arrive from the desktop host's window-level key dispatcher: unlike preview
+    // handlers they fire whatever holds focus (a clicked row, the transcript, nothing).
+    val desktopKeyboard = LocalDesktopKeyboard.current
+    LaunchedEffect(desktopKeyboard) {
+        desktopKeyboard.keyStrokes.collect { handleDesktopShortcut(it) }
     }
 
     Column(modifier) {
@@ -558,6 +652,7 @@ fun AppNavHost(
         // With the app's own title bar the tabs sit in it, beside the app name, instead of
         // in a row under it; the desktop host provides the slot and draws it there.
         val titleBarSlot = LocalTitleBarSlot.current
+        val popOutSession = LocalPopOutSession.current
         val tabsInTitleBar = showTabs && titleBarSlot.enabled
         SideEffect {
             titleBarSlot.content = if (tabsInTitleBar) {
@@ -570,6 +665,11 @@ fun AppNavHost(
                         onClose = ::closeTab,
                         onShortcutsHelp = { showShortcutsHelp = true },
                         inTitleBar = true,
+                        onCloseOthers = ::closeOtherTabs,
+                        onCloseTabsToRight = ::closeTabsToRight,
+                        onReopenClosed = ::reopenClosedTab,
+                        reopenEnabled = closedTabs.isNotEmpty(),
+                        popOut = popOutSession,
                     )
                 }
             } else {
@@ -584,21 +684,32 @@ fun AppNavHost(
                 onSelect = ::openTab,
                 onClose = ::closeTab,
                 onShortcutsHelp = { showShortcutsHelp = true },
+                onCloseOthers = ::closeOtherTabs,
+                onCloseTabsToRight = ::closeTabsToRight,
+                onReopenClosed = ::reopenClosedTab,
+                reopenEnabled = closedTabs.isNotEmpty(),
+                popOut = popOutSession,
             )
         }
         if (showShortcutsHelp) {
             ShortcutsHelpDialog { showShortcutsHelp = false }
+        }
+        if (showQuickSwitcher) {
+            QuickSwitcherDialog(
+                onDismiss = { showQuickSwitcher = false },
+                onOpen = { id ->
+                    showQuickSwitcher = false
+                    addTab(id)
+                    openTab(id)
+                },
+            )
         }
         NavHost(
             navController = navController,
             startDestination = start,
             modifier = Modifier
                 .weight(1f)
-                .onSizeChanged { width = with(density) { it.width.toDp() } }
-                .then(
-                    if (desktopFormFactor) Modifier.focusRequester(shortcutFocus).focusable() else Modifier,
-                )
-                .onPreviewKeyEvent { handleDesktopShortcut(it) },
+                .onSizeChanged { width = with(density) { it.width.toDp() } },
         ) {
             composable<ConnectDestination> { entry ->
                 val args = entry.toRoute<ConnectDestination>()
@@ -639,7 +750,11 @@ fun AppNavHost(
                         addTab(id)
                         activeSplitSession = id
                     },
-                    onOpenTerminal = { navController.navigate(TerminalDestination(it)) },
+                    listHidden = listHidden,
+                    onListHiddenChange = { listHidden = it },
+                    splitTerminalDir = splitTerminalDir,
+                    onCloseSplitTerminal = { splitTerminalDir = null },
+                    onOpenTerminal = ::openTerminalIn,
                     onOpenFile = { directory, path -> navController.navigate(FileDestination(directory, path)) },
                     onBrowseFiles = { navController.navigate(FileBrowserDestination(it)) { launchSingleTop = true } },
                 )
@@ -798,6 +913,12 @@ private fun SessionsListDetail(
     onSessionSelected: () -> Unit,
     /** A chat picked beside the list, reported so the desktop tab bar can track it. */
     onSessionPicked: (String) -> Unit = {},
+    /** Whether the list beside the chat is collapsed (owned by the host for Ctrl+B). */
+    listHidden: Boolean = false,
+    onListHiddenChange: (Boolean) -> Unit = {},
+    /** Directory of the terminal split beside the chat, or null when none is shown. */
+    splitTerminalDir: String? = null,
+    onCloseSplitTerminal: () -> Unit = {},
 ) {
     val settingsRepository = koinInject<SettingsRepository>()
     val appSettings by settingsRepository.settings.collectAsStateWithLifecycle()
@@ -817,7 +938,6 @@ private fun SessionsListDetail(
     }
     // Shown at once, before the effect above stores it, so the old selection never flashes.
     val current = selectSession ?: selected?.takeIf { selectedServerId == activeServerId }
-    var listHidden by rememberSaveable { mutableStateOf(false) }
     // Outside the list, which may scroll the banner slot away; the demos never look for updates.
     if (!demo) UpdateSheetRoute()
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -850,7 +970,9 @@ private fun SessionsListDetail(
             val maxListWidth = (windowWidth - ChatMinWidth).coerceAtLeast(ListPaneMinWidth)
             // Applied at once on release; the saved value catches up through the settings flow.
             var fraction by remember(appSettings.listPaneFraction) { mutableStateOf(appSettings.listPaneFraction) }
-            var desktopListWidth by rememberSaveable { mutableStateOf(320f) }
+            var desktopListWidth by rememberSaveable(appSettings.sidebarWidthDp) {
+                mutableFloatStateOf(appSettings.sidebarWidthDp ?: 320f)
+            }
             val shownWidth = if (desktopFormFactor) {
                 // Fixed on desktop: resizing the window never resizes the list; it only
                 // hides it (full-screen chat) below the split width and brings it back
@@ -878,8 +1000,9 @@ private fun SessionsListDetail(
             val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
             val density = LocalDensity.current
             // Registered before the panes, so handlers inside the chat still get Back first.
-            OcBackHandler(enabled = hidden && appSettings.backShowsList) { listHidden = false }
+            OcBackHandler(enabled = hidden && appSettings.backShowsList) { onListHiddenChange(false) }
             val currentShownWidth by rememberUpdatedState(shownWidth)
+            val onListHiddenChangeLatest by rememberUpdatedState(onListHiddenChange)
             val currentTuning by rememberUpdatedState(appSettings.swipeSensitivity.drawerTuning)
             // The chat's swipe moves the list with the finger, both ways, up to its chosen width,
             // and settles it shown or hidden like the chat list drawer on phones.
@@ -911,7 +1034,7 @@ private fun SessionsListDetail(
                             // Continues from where the finger left the list, without a jump.
                             animatedWidth.snapTo(dropped)
                             dragWidth = null
-                            listHidden = !show
+                            onListHiddenChangeLatest(!show)
                             animatedWidth.animateTo(
                                 settled,
                                 spring(stiffness = DRAWER_SETTLE_STIFFNESS, visibilityThreshold = Dp.VisibilityThreshold),
@@ -930,7 +1053,7 @@ private fun SessionsListDetail(
                     selectedSessionId = current,
                     openNewSession = openNewSession,
                     onNewSessionOpened = {
-                        listHidden = false
+                        onListHiddenChange(false)
                         onNewSessionOpened()
                     },
                     modifier = Modifier.width(listWidth).fillMaxHeight().clipToBounds(),
@@ -940,19 +1063,35 @@ private fun SessionsListDetail(
                 )
                 VerticalDivider(color = OcTheme.colors.borderBase)
                 if (current != null) {
-                    ChatRoute(
-                        sessionId = current,
-                        onBack = { select(null) },
-                        showBack = false,
-                        onOpenSession = onOpenChatFullScreen,
-                        onOpenTerminal = onOpenTerminal,
-                        onOpenFile = onOpenFile,
-                        onBrowseFiles = onBrowseFiles,
-                        onSwitchSession = select,
-                        // The list is beside the chat: the swipe hides it or pulls it back.
-                        sessionDrawer = swipeList.takeIf { swipeToggles },
-                        drawerSwipe = swipeToggles,
-                        modifier = Modifier.weight(1f),
+                    Row(Modifier.weight(1f)) {
+                        ChatRoute(
+                            sessionId = current,
+                            onBack = { select(null) },
+                            showBack = false,
+                            onOpenSession = onOpenChatFullScreen,
+                            onOpenTerminal = onOpenTerminal,
+                            onOpenFile = onOpenFile,
+                            onBrowseFiles = onBrowseFiles,
+                            onSwitchSession = select,
+                            // The list is beside the chat: the swipe hides it or pulls it back.
+                            sessionDrawer = swipeList.takeIf { swipeToggles },
+                            drawerSwipe = swipeToggles,
+                            modifier = Modifier.weight(if (splitTerminalDir != null) 1.35f else 1f),
+                        )
+                        if (splitTerminalDir != null) {
+                            VerticalDivider(color = OcTheme.colors.borderBase)
+                            TerminalRoute(
+                                directory = splitTerminalDir,
+                                onBack = onCloseSplitTerminal,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                } else if (splitTerminalDir != null) {
+                    TerminalRoute(
+                        directory = splitTerminalDir,
+                        onBack = onCloseSplitTerminal,
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
                     )
                 } else {
                     Box(
@@ -972,7 +1111,7 @@ private fun SessionsListDetail(
             // the list back, drag to resize it.
             if (appSettings.listPaneHandle) ListPaneHandle(
                 listHidden = hidden,
-                onToggle = { listHidden = !listHidden },
+                onToggle = { onListHiddenChange(!listHidden) },
                 resizeOnly = swipeToggles,
                 modifier = Modifier
                     .align(Alignment.CenterStart)
@@ -989,15 +1128,17 @@ private fun SessionsListDetail(
                                     dragWidth = null
                                     if (desktopFormFactor) {
                                         if (dropped < ListPaneMinWidth / 2) {
-                                            listHidden = true
+                                            onListHiddenChange(true)
                                         } else {
-                                            listHidden = false
-                                            desktopListWidth = dropped.coerceIn(ListPaneMinWidth, 520.dp).value
+                                            onListHiddenChange(false)
+                                            val newWidth = dropped.coerceIn(ListPaneMinWidth, 520.dp).value
+                                            desktopListWidth = newWidth
+                                            settingsRepository.update { it.copy(sidebarWidthDp = newWidth) }
                                         }
                                     } else if (dropped < ListPaneMinWidth / 2) {
-                                        listHidden = true
+                                        onListHiddenChange(true)
                                     } else {
-                                        listHidden = false
+                                        onListHiddenChange(false)
                                         val chosen = dropped.coerceIn(ListPaneMinWidth, maxListWidth) / windowWidth
                                         fraction = chosen
                                         settingsRepository.update { it.copy(listPaneFraction = chosen) }
@@ -1028,9 +1169,17 @@ private fun SessionTabBar(
     onShortcutsHelp: () -> Unit,
     /** Drawn inside the app's own title bar: transparent, no divider under it. */
     inTitleBar: Boolean = false,
+    onCloseOthers: (String) -> Unit = {},
+    onCloseTabsToRight: (String) -> Unit = {},
+    onReopenClosed: () -> Unit = {},
+    reopenEnabled: Boolean = false,
+    /** Opens a tab in its own window; null where that is not available. */
+    popOut: ((String) -> Unit)? = null,
 ) {
     val c = OcTheme.colors
     val closeLabel = stringResource(UiRes.string.oc_close)
+    var menuTabId by remember { mutableStateOf<String?>(null) }
+    var menuOffset by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
     Column {
         Row(
             modifier = Modifier
@@ -1051,6 +1200,20 @@ private fun SessionTabBar(
                     color = if (active) c.layer02 else c.bgBase,
                     border = BorderStroke(1.dp, c.borderBase),
                     modifier = Modifier
+                        // Right-click opens the tab's context menu at the cursor.
+                        .pointerInput(id) {
+                            awaitPointerEventScope {
+                                while (true) {
+                                    val event = awaitPointerEvent()
+                                    val change = event.changes.firstOrNull() ?: continue
+                                    if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
+                                        menuOffset = change.position
+                                        menuTabId = id
+                                        change.consume()
+                                    }
+                                }
+                            }
+                        }
                         // Middle-click closes the tab, like a browser.
                         .pointerInput(id) {
                             awaitPointerEventScope {
@@ -1066,18 +1229,60 @@ private fun SessionTabBar(
                         }
                         .clickable { onSelect(id) },
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = titles[id] ?: id.take(8),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = if (active) c.textBase else c.textMuted,
-                            maxLines = 1,
-                            modifier = Modifier
-                                .widthIn(max = 180.dp)
-                                .padding(start = OcSpacing.sm, top = OcSpacing.xs, bottom = OcSpacing.xs),
-                        )
-                        IconButton(onClick = { onClose(id) }, modifier = Modifier.size(28.dp)) {
-                            Icon(Icons.Outlined.Close, contentDescription = closeLabel, modifier = Modifier.size(14.dp))
+                    Box {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = titles[id] ?: id.take(8),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = if (active) c.textBase else c.textMuted,
+                                maxLines = 1,
+                                modifier = Modifier
+                                    .widthIn(max = 180.dp)
+                                    .padding(start = OcSpacing.sm, top = OcSpacing.xs, bottom = OcSpacing.xs),
+                            )
+                            IconButton(onClick = { onClose(id) }, modifier = Modifier.size(28.dp)) {
+                                Icon(Icons.Outlined.Close, contentDescription = closeLabel, modifier = Modifier.size(14.dp))
+                            }
+                        }
+                        if (menuTabId == id) {
+                            Box(
+                                Modifier.offset {
+                                    androidx.compose.ui.unit.IntOffset(
+                                        menuOffset.x.roundToInt(),
+                                        menuOffset.y.roundToInt(),
+                                    )
+                                },
+                            ) {
+                                TabContextMenu(
+                                    tabId = id,
+                                    index = tabs.indexOf(id),
+                                    tabCount = tabs.size,
+                                    reopenEnabled = reopenEnabled,
+                                    onDismiss = { menuTabId = null },
+                                    onClose = {
+                                        menuTabId = null
+                                        onClose(id)
+                                    },
+                                    onCloseOthers = {
+                                        menuTabId = null
+                                        onCloseOthers(id)
+                                    },
+                                    onCloseToRight = {
+                                        menuTabId = null
+                                        onCloseTabsToRight(id)
+                                    },
+                                    onReopenClosed = {
+                                        menuTabId = null
+                                        onReopenClosed()
+                                    },
+                                    onPopOut = popOut?.let { open ->
+                                        {
+                                            menuTabId = null
+                                            open(id)
+                                        }
+                                    },
+                                )
+                            }
                         }
                     }
                 }
@@ -1095,13 +1300,90 @@ private fun SessionTabBar(
     }
 }
 
+/** The right-click menu of a session tab, styled like the session rows' menu. */
+@Composable
+private fun TabContextMenu(
+    tabId: String,
+    index: Int,
+    tabCount: Int,
+    reopenEnabled: Boolean,
+    onDismiss: () -> Unit,
+    onClose: () -> Unit,
+    onCloseOthers: () -> Unit,
+    onCloseToRight: () -> Unit,
+    onReopenClosed: () -> Unit,
+    onPopOut: (() -> Unit)?,
+) {
+    val c = OcTheme.colors
+
+    @Composable
+    fun item(
+        label: String,
+        icon: androidx.compose.ui.graphics.vector.ImageVector,
+        enabled: Boolean = true,
+        tag: String,
+        onClick: () -> Unit,
+    ) {
+        DropdownMenuItem(
+            text = {
+                Text(
+                    label,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = if (enabled) c.textBase else c.textFaint,
+                )
+            },
+            leadingIcon = {
+                Icon(
+                    icon,
+                    null,
+                    tint = if (enabled) c.iconBase else c.textFaint,
+                    modifier = Modifier.size(18.dp),
+                )
+            },
+            enabled = enabled,
+            onClick = onClick,
+            modifier = Modifier.testTag(tag),
+        )
+    }
+    DropdownMenu(expanded = true, onDismissRequest = onDismiss) {
+        item(stringResource(Res.string.app_tab_close), Icons.Outlined.Close, tag = "tab_menu_close_$tabId", onClick = onClose)
+        item(
+            stringResource(Res.string.app_tab_close_others),
+            Icons.Outlined.Cancel,
+            enabled = tabCount > 1,
+            tag = "tab_menu_close_others_$tabId",
+            onClick = onCloseOthers,
+        )
+        item(
+            stringResource(Res.string.app_tab_close_right),
+            Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+            enabled = index < tabCount - 1,
+            tag = "tab_menu_close_right_$tabId",
+            onClick = onCloseToRight,
+        )
+        if (onPopOut != null) {
+            item(stringResource(Res.string.app_tab_pop_out), Icons.Outlined.OpenInNew, tag = "tab_menu_pop_out_$tabId", onClick = onPopOut)
+        }
+        HorizontalDivider()
+        item(
+            stringResource(Res.string.app_tab_reopen),
+            Icons.Outlined.History,
+            enabled = reopenEnabled,
+            tag = "tab_menu_reopen",
+            onClick = onReopenClosed,
+        )
+    }
+}
+
 /** The desktop keyboard shortcuts (Ctrl+/ or the tab bar's keyboard button), in one centered popup. */
 @Composable
 private fun ShortcutsHelpDialog(onDismiss: () -> Unit) {
     val c = OcTheme.colors
     val rows = listOf(
         "Ctrl+N" to Res.string.app_shortcut_new_session,
-        "Ctrl+L, Ctrl+K, Ctrl+P, Ctrl+O" to Res.string.app_shortcut_sessions,
+        "Ctrl+L, Ctrl+P, Ctrl+O" to Res.string.app_shortcut_sessions,
+        "Ctrl+K" to Res.string.app_shortcut_switcher,
+        "Ctrl+B" to Res.string.app_shortcut_sidebar,
         "Ctrl+W" to Res.string.app_shortcut_close_tab,
         "Ctrl+Tab, Ctrl+Shift+Tab, Alt+↑, Alt+↓" to Res.string.app_shortcut_switch_tab,
         "Ctrl+1…9, Ctrl+0" to Res.string.app_shortcut_jump_tab,
@@ -1138,6 +1420,102 @@ private fun ShortcutsHelpDialog(onDismiss: () -> Unit) {
                         style = MaterialTheme.typography.bodyMedium,
                         color = c.textMuted,
                     )
+                }
+            }
+        }
+    }
+}
+
+/** The Ctrl+K session switcher: search every session by title or folder, Enter opens it. */
+@Composable
+private fun QuickSwitcherDialog(onDismiss: () -> Unit, onOpen: (String) -> Unit) {
+    val c = OcTheme.colors
+    val sessionsRepository = koinInject<SessionRepository>()
+    var query by remember { mutableStateOf("") }
+    var results by remember { mutableStateOf<List<Session>>(emptyList()) }
+    var selectedIndex by remember { mutableIntStateOf(0) }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    LaunchedEffect(query) {
+        delay(120)
+        val found = sessionsRepository.list(search = query.takeIf { it.isNotBlank() }, limit = 100).getOrNull().orEmpty()
+        results = if (query.isBlank()) {
+            found
+        } else {
+            found.filter {
+                it.title.contains(query, ignoreCase = true) || it.directoryName.contains(query, ignoreCase = true)
+            }
+        }
+        selectedIndex = 0
+    }
+    OcBottomSheet(onDismiss = onDismiss, testTag = "quick_switcher") {
+        Column(
+            Modifier.onPreviewKeyEvent { event ->
+                if (event.type != KeyEventType.KeyDown) {
+                    false
+                } else when (event.key) {
+                    Key.DirectionDown -> {
+                        if (results.isNotEmpty()) selectedIndex = (selectedIndex + 1).coerceAtMost(results.lastIndex)
+                        true
+                    }
+                    Key.DirectionUp -> {
+                        if (results.isNotEmpty()) selectedIndex = (selectedIndex - 1).coerceAtLeast(0)
+                        true
+                    }
+                    Key.Enter, Key.NumPadEnter -> {
+                        results.getOrNull(selectedIndex)?.let { onOpen(it.id) }
+                        true
+                    }
+                    else -> false
+                }
+            },
+        ) {
+            OcSearchField(
+                value = query,
+                onValueChange = { query = it },
+                placeholder = stringResource(Res.string.app_quick_switcher_hint),
+                modifier = Modifier.focusRequester(focus).testTag("quick_switcher_field"),
+            )
+            if (results.isEmpty()) {
+                Text(
+                    text = stringResource(Res.string.app_quick_switcher_empty),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = c.textMuted,
+                    modifier = Modifier.padding(OcSpacing.xl),
+                )
+            } else {
+                val now = Clock.System.now().toEpochMilliseconds()
+                LazyColumn(
+                    modifier = Modifier.heightIn(max = 420.dp).padding(top = OcSpacing.sm).testTag("quick_switcher_list"),
+                ) {
+                    itemsIndexed(results, key = { _, session -> session.id }) { index, session ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(if (index == selectedIndex) c.layer02 else Color.Transparent)
+                                .clickable { onOpen(session.id) }
+                                .padding(horizontal = OcSpacing.lg, vertical = OcSpacing.sm)
+                                .testTag("quick_switcher_item_${session.id}"),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = session.title.ifBlank { session.id.take(8) },
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = c.textBase,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                text = session.directoryName + " · " +
+                                    relativeTime(session.updatedAt, now),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = c.textMuted,
+                                maxLines = 1,
+                                modifier = Modifier.padding(start = OcSpacing.md),
+                            )
+                        }
+                    }
                 }
             }
         }

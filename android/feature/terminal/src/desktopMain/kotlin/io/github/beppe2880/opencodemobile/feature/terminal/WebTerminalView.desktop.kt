@@ -34,7 +34,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import io.github.beppe2880.opencodemobile.core.ui.platform.CefRuntime
 import io.github.beppe2880.opencodemobile.core.ui.platform.rememberTextClipboard
 import io.github.beppe2880.opencodemobile.core.ui.theme.OcTheme
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.cef.browser.CefBrowser
 import java.awt.AWTEvent
@@ -109,11 +108,13 @@ internal actual fun PlatformTerminalView(
                 when (type) {
                     "ready" -> {
                         surface.attach(bridgePage)
-                        // Keep keyboard focus on the Compose container (not the CEF
-                        // canvas): it forwards keys to the shell below, which works
-                        // on every backend. Request it again now that the page and
-                        // panel exist: the initial request raced layout and was lost.
-                        runCatching { terminalFocus.requestFocus() }
+                        // Give the browser canvas keyboard focus so Chromium (and xterm.js,
+                        // which focuses its textarea on mousedown) receives real keystrokes
+                        // natively. The Compose container and toolkit forwarding below are
+                        // fallbacks for when the canvas does not hold focus.
+                        SwingUtilities.invokeLater {
+                            runCatching { browser?.uiComponent?.requestFocusInWindow() }
+                        }
                     }
                     "input" -> fields.getOrNull(0)?.let(surface::onInput)
                     "resize" -> {
@@ -153,24 +154,24 @@ internal actual fun PlatformTerminalView(
     // generates an event, so nothing is delivered twice.
     val clipboard = rememberTextClipboard()
     val keyScope = rememberCoroutineScope()
-    // Creating/showing the CEF browser grabs keyboard focus for itself; keep asking
-    // until the container actually holds it (typed keys only reach the focused node).
-    LaunchedEffect(Unit) {
-        while (!containerFocused) {
-            runCatching { terminalFocus.requestFocus() }
-            delay(150)
-        }
-    }
+    val browserState = rememberUpdatedState(browser)
 
     // Toolkit-level listener: receives every AWT key event in the app while the
     // terminal is shown, whoever the focus owner is. Skipped while the container
-    // itself is focused (its onKeyEvent above forwards those), so no key is
-    // ever delivered twice; on Wayland, where Compose keys bypass AWT entirely,
-    // the container path is the one that fires.
+    // itself is focused (its onKeyEvent above forwards those) and while the CEF
+    // canvas holds focus (Chromium receives those keys itself), so no key is ever
+    // delivered twice. On Wayland, where Compose keys bypass AWT entirely, the
+    // container path is the one that fires.
     DisposableEffect(surface) {
         val listener = AWTEventListener { event ->
             val keyEvent = event as? KeyEvent ?: return@AWTEventListener
             if (containerFocused) return@AWTEventListener
+            // The CEF canvas is the event's source when it holds focus: Chromium
+            // already got the key, forwarding it again would type everything twice.
+            var source: java.awt.Component? = keyEvent.source as? java.awt.Component
+            val cefComponent = browserState.value?.uiComponent
+            while (source != null && source !== cefComponent) source = source.parent
+            if (source != null) return@AWTEventListener
             if (keyEvent.id == KeyEvent.KEY_PRESSED && keyEvent.isControlDown && keyEvent.keyCode == KeyEvent.VK_V) {
                 keyScope.launch { clipboard.getText()?.let(surface::onInput) }
             } else {
@@ -190,10 +191,6 @@ internal actual fun PlatformTerminalView(
             .focusable()
             .onFocusChanged { containerFocused = it.isFocused }
             .onKeyEvent { event ->
-                System.err.println(
-                    "I/TerminalKeys: key=${event.key} type=${event.type} cp=${event.utf16CodePoint} " +
-                        "input=${terminalInput(event)?.length}",
-                )
                 if (event.type != KeyEventType.KeyDown) {
                     false
                 } else if (event.isCtrlPressed && !event.isMetaPressed && event.key == Key.V) {
@@ -227,17 +224,23 @@ internal actual fun PlatformTerminalView(
                     )
                     browser = created
                     if (created != null) {
-                        // Never let the browser canvas take AWT focus: focus stays on
-                        // the Compose container above, which forwards keys to the
-                        // shell. The native window still receives and paints normally.
-                        created.uiComponent.isFocusable = false
+                        // The browser canvas is focusable and takes keyboard focus:
+                        // Chromium delivers keystrokes to xterm.js exactly like a
+                        // browser tab would. (Keeping it non-focusable starved the
+                        // terminal of input on real desktops, where neither the
+                        // Compose container nor AWT forwarding reliably sees keys.)
+                        created.uiComponent.isFocusable = true
+                        created.uiComponent.addMouseListener(
+                            object : java.awt.event.MouseAdapter() {
+                                override fun mousePressed(e: java.awt.event.MouseEvent) {
+                                    created.uiComponent.requestFocusInWindow()
+                                }
+                            },
+                        )
                         add(created.uiComponent, BorderLayout.CENTER)
                         validate()
-                        // The panel owns AWT keyboard focus (the canvas must not):
-                        // with a focus owner, AWT generates key events again and both
-                        // the toolkit listener and the Compose container can forward them.
                         isFocusable = true
-                        SwingUtilities.invokeLater { requestFocusInWindow() }
+                        SwingUtilities.invokeLater { created.uiComponent.requestFocusInWindow() }
                     }
                 }
             },

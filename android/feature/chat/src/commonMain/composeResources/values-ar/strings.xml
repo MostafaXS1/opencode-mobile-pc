@@ -230,6 +230,7 @@
     <string name="chat_action_fork">التفرّع من هنا</string>
     <string name="chat_action_fork_hint">يفتح جلسة جديدة بالسجل السابق لهذه الرسالة؛ وتبقى هذه الجلسة كما هي</string>
     <string name="chat_action_copy">نسخ النص</string>
+    <string name="chat_action_quote">اقتباس</string>
     <string name="chat_form_title">سؤال من الوكيل</string>
     <string name="chat_form_submit">إرسال الإجابة</string>
     <string name="chat_form_dismiss">تجاهل</string>
@@ -250,6 +251,8 @@
     <string name="chat_open_file">فتح الملف</string>
     <string name="chat_more">خيارات أخرى</string>
     <string name="chat_mcps">خوادم MCP</string>
+    <string name="chat_open_folder">فتح المجلد في مدير الملفات</string>
+    <string name="chat_open_terminal_here">فتح الطرفية هنا</string>
     <string name="chat_pin">تثبيت</string>
     <string name="chat_unpin">إلغاء التثبيت</string>
     <string name="chat_pinned">مثبّتة</string>

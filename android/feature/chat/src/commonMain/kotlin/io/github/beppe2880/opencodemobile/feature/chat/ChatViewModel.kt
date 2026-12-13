@@ -2115,8 +2115,24 @@ class ChatViewModel(
             .take(RECENT_MODELS)
     }
 
+    /** A send requested while another submission was still in flight; fired when it settles. */
+    private var sendWhenFree = false
+
+    /** Fires a send requested while another was in flight, now that sending settled. */
+    private fun sendQueued() {
+        if (!sendWhenFree) return
+        sendWhenFree = false
+        send()
+    }
+
     private fun send() {
         val state = currentState
+        if (state.sending) {
+            // Another submission is still settling (agent/model switch, uploads): remember
+            // this send and fire it when that lands instead of dropping the Enter/click.
+            sendWhenFree = true
+            return
+        }
         if (!state.canSend) return
         val text = state.draft.trim()
         if (state.isBtw) return sendBtw()
@@ -2160,6 +2176,7 @@ class ChatViewModel(
                     rebuild()
                     scheduleReload()
                     hideKeyboardIfWanted()
+                    sendQueued()
                 },
                 onFailure = { error ->
                     messages = messages.filterNot { it.id == local.id }
@@ -2173,6 +2190,7 @@ class ChatViewModel(
                     }
                     rebuild()
                     sendEffect(ChatEffect.ShowMessage(error.toUiText()))
+                    sendQueued()
                 },
             )
         }
@@ -2194,6 +2212,7 @@ class ChatViewModel(
             val ready = prepareSend(apply = false, revert?.let { { chat.commitRevert(sessionId).onSuccess { committed = true } } })
             // The server answers when the command exits; the composer is free again at once.
             updateState { it.copy(sending = false) }
+            sendQueued()
             ready.fold(onSuccess = { chat.shell(sessionId, command) }, onFailure = { Result.failure(it) }).fold(
                 onSuccess = {
                     scheduleReload()

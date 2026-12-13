@@ -7,6 +7,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.sp
 import io.github.beppe2880.opencodemobile.core.ui.resources.Res
 import io.github.beppe2880.opencodemobile.core.ui.resources.inter_medium
@@ -35,12 +36,22 @@ fun plexMonoFamily(): FontFamily = FontFamily(
     Font(Res.font.plex_mono_semibold, FontWeight.Bold),
 )
 
+/**
+ * Keep the font's own padding in every line box: with the default trimming the descenders
+ * (g, y, p…) fall outside the layout height and are clipped, most visibly in text fields.
+ */
+internal val FullFontPadding = LineHeightStyle(
+    alignment = LineHeightStyle.Alignment.Proportional,
+    trim = LineHeightStyle.Trim.None,
+)
+
 private fun FontFamily.style(size: Int, line: Int, weight: FontWeight = FontWeight.Normal, tracking: Double = 0.0) = TextStyle(
     fontFamily = this,
     fontWeight = weight,
     fontSize = size.sp,
     lineHeight = line.sp,
     letterSpacing = tracking.sp,
+    lineHeightStyle = FullFontPadding,
 )
 
 /** Inter based Material scale, tuned to the dense OpenCode web UI (14sp body). */
@@ -81,9 +92,12 @@ fun ocMonoTypography(): OcMonoTypography {
     val plexMono = plexMonoFamily()
     return remember(plexMono) {
         OcMonoTypography(
-            code = TextStyle(fontFamily = plexMono, fontSize = 13.sp, lineHeight = 19.sp),
-            codeSmall = TextStyle(fontFamily = plexMono, fontSize = 12.sp, lineHeight = 17.sp),
-            label = TextStyle(fontFamily = plexMono, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp),
+            code = TextStyle(fontFamily = plexMono, fontSize = 13.sp, lineHeight = 19.sp, lineHeightStyle = FullFontPadding),
+            codeSmall = TextStyle(fontFamily = plexMono, fontSize = 12.sp, lineHeight = 17.sp, lineHeightStyle = FullFontPadding),
+            label = TextStyle(
+                fontFamily = plexMono, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp,
+                lineHeightStyle = FullFontPadding,
+            ),
         )
     }
 }

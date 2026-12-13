@@ -17,6 +17,15 @@
     <string name="app_shortcut_back">Indietro</string>
     <string name="app_shortcut_send">Invia un messaggio; Maiusc+Invio per una nuova riga</string>
     <string name="app_shortcut_tab_clicks">Clic centrale su una scheda per chiuderla; clic destro su una sessione per le sue azioni</string>
+    <string name="app_shortcut_sidebar">Mostra o nascondi l'elenco delle sessioni</string>
+    <string name="app_shortcut_switcher">Cambio rapido di sessione</string>
+    <string name="app_quick_switcher_hint">Vai a una sessione…</string>
+    <string name="app_quick_switcher_empty">Nessuna sessione corrispondente</string>
+    <string name="app_tab_close">Chiudi scheda</string>
+    <string name="app_tab_close_others">Chiudi le altre schede</string>
+    <string name="app_tab_close_right">Chiudi le schede a destra</string>
+    <string name="app_tab_reopen">Riapri la scheda chiusa</string>
+    <string name="app_tab_pop_out">Apri in una nuova finestra</string>
     <string name="app_show_sessions">Mostra le sessioni</string>
     <string name="app_session_drawer">Elenco chat</string>
     <string name="app_share_needs_server">Connettiti a un server per avviare una sessione con il contenuto condiviso. Fino ad allora resta qui in attesa.</string>

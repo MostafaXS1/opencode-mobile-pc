@@ -190,6 +190,7 @@
     <string name="chat_action_fork">Dirama da qui</string>
     <string name="chat_action_fork_hint">Apre una nuova sessione con la cronologia prima di questo messaggio; questa resta com’è</string>
     <string name="chat_action_copy">Copia testo</string>
+    <string name="chat_action_quote">Cita</string>
     <string name="chat_form_title">Domanda dall'agente</string>
     <string name="chat_form_submit">Invia risposta</string>
     <string name="chat_form_dismiss">Ignora</string>
@@ -206,6 +207,8 @@
     <string name="chat_open_file">Apri file</string>
     <string name="chat_more">Altre opzioni</string>
     <string name="chat_mcps">Server MCP</string>
+    <string name="chat_open_folder">Apri la cartella nel file manager</string>
+    <string name="chat_open_terminal_here">Apri il terminale qui</string>
     <string name="chat_pin">Fissa</string>
     <string name="chat_unpin">Non fissare più</string>
     <string name="chat_pinned">Fissata</string>

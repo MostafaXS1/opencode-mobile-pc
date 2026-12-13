@@ -210,6 +210,7 @@
     <string name="chat_action_fork">Ответвить отсюда</string>
     <string name="chat_action_fork_hint">Открывает новую сессию с историей до этого сообщения; эта остаётся без изменений</string>
     <string name="chat_action_copy">Копировать текст</string>
+    <string name="chat_action_quote">Цитировать</string>
     <string name="chat_form_title">Вопрос от агента</string>
     <string name="chat_form_submit">Отправить ответ</string>
     <string name="chat_form_dismiss">Отклонить</string>
@@ -228,6 +229,8 @@
     <string name="chat_open_file">Открыть файл</string>
     <string name="chat_more">Другие действия</string>
     <string name="chat_mcps">Серверы MCP</string>
+    <string name="chat_open_folder">Открыть папку в файловом менеджере</string>
+    <string name="chat_open_terminal_here">Открыть терминал здесь</string>
     <string name="chat_pin">Закрепить</string>
     <string name="chat_unpin">Открепить</string>
     <string name="chat_pinned">Закреплена</string>

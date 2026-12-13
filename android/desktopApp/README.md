@@ -32,6 +32,20 @@ falling back to a manually appended squashfs image. It needs `curl` and `mksquas
 optional-dependency references from Ktor/OkHttp, so the script uses the unobfuscated
 `createDistributable` build type.
 
+Packages for distro installs come from the same distributable setup
+(`nativeDistributions` in `build.gradle.kts`):
+
+```bash
+cd android
+./gradlew :desktopApp:packageDeb :desktopApp:packageRpm   # needs dpkg-deb / rpmbuild (+ fakeroot)
+```
+
+Releases of this fork are published at
+<https://github.com/MostafaXS1/opencode-mobile-pc/releases> with the AppImage, `.deb` and
+`.rpm` attached plus a `SHA256SUMS` file. The AppImage build checks those releases in-app
+and can download, verify and swap in a newer AppImage (restarting itself); deb/rpm installs
+update through the system package manager, so the app only links to the release page there.
+
 ## Connecting to your server
 
 On the same machine there is nothing to pair: at launch the app looks for the local
@@ -75,20 +89,31 @@ transcript cache in `~/.cache/opencode-mobile/`.
   Minimum window size is 960×620.
 - The session list pane is fixed-width (320dp) on desktop: resizing the window never
   stretches it — below the split width it hides (full-screen chat) and reappears when
-  widened again. The divider handle resizes it by dragging (240–520dp) and collapses
-  or brings it back with a click, like on wide screens.
+  widened again. The divider handle resizes it by dragging (240–520dp, persisted) and
+  collapses or brings it back with a click, like on wide screens; **Ctrl+B** toggles it
+  from the keyboard. A **system tray** icon (where the desktop has one) offers New
+  session, Show window and Quit.
 - Pull-to-refresh and swipe gestures have desktop buttons instead where they matter:
   a **Refresh** button in the sessions header; switching chats is the tab bar below.
   **Right-clicking a session row** opens its context menu (pin, mark read/unread,
   rename, archive, delete) instead of a long press. Icon buttons show their label as a
-  hover tooltip.
+  hover tooltip. The project filter is a dropdown menu (All projects / each project with
+  its activity dot) instead of the phone's scrolling chip row; **right-clicking a chat
+  message** opens Copy / Quote (and Revert / Fork for your own prompts) at the cursor,
+  and the model picker carries **Providers** and **MCP servers** rows so a provider can
+  be connected without leaving model selection. Model search is loose — every word of
+  the query must appear in the name/provider/id in any order, so "Gemini Argon" finds
+  "Gemini 4 Argon".
 - Sheets and menus (model picker, new session, filters, rename) open as **centered
   popups** with internal padding, like the TUI's modal lists.
 - **Open-session tabs** (desktop): every opened chat becomes a tab in open order
   above the chat. Click to switch, the × (or a middle-click) closes; **Ctrl+Tab /
   Ctrl+Shift+Tab** (or Alt+Down/Up) cycle, **Ctrl+1–9,0** jump to a tab, **Ctrl+W**
-  closes the active tab, **Ctrl+Shift+T** reopens the last closed one. The keyboard
-  button at the end of the tab bar (**Ctrl+/**) lists every shortcut.
+  closes the active tab, **Ctrl+Shift+T** reopens the last closed one. Tabs and the
+  active one survive a restart. **Right-clicking a tab** offers Close tab / Close
+  others / Close tabs to the right / Reopen closed tab. **Ctrl+K** opens a quick
+  switcher: search every session by title or folder, arrow keys + Enter to open. The
+  keyboard button at the end of the tab bar (**Ctrl+/**) lists every shortcut.
 - **Chat width** (Settings → Foldable and large screens → Layout): how wide the chat
   column grows beside the session list — Standard (the readable 760dp), Wide (half
   again as wide) or Full (the whole pane).
@@ -97,7 +122,8 @@ transcript cache in `~/.cache/opencode-mobile/`.
   `<leader>t` themes (Settings → Appearance), `<leader>w` close tab,
   `<leader>1–9/0` quick-switch tabs; direct bindings `ctrl+o` recent sessions,
   `ctrl+tab`/`ctrl+shift+tab`/`alt+down`/`alt+up` cycle tabs, `ctrl+shift+t` reopen
-  tab, `ctrl+1–9/0` select tab; plus the GUI standards `Ctrl+N/L/K/P/W/comma`,
+  tab, `ctrl+1–9/0` select tab; plus the GUI standards `Ctrl+N/L/P/W/comma`,
+  `Ctrl+K` quick switcher, `Ctrl+B` sidebar,
   `Ctrl+T`/`Ctrl+`` ` toggle the terminal, `Ctrl+Q` quit, `Esc` back. In the composer,
   **Enter sends, Shift+Enter inserts a newline** (also on backends that deliver Enter
   as a text commit, via a text-level fallback), and **Ctrl+V attaches an image** when
@@ -109,9 +135,14 @@ transcript cache in `~/.cache/opencode-mobile/`.
   extracted resources with the app bridge inlined (`CefRuntime` in `:core:ui`). The
   first terminal open downloads the browser bundle (~340 MB) to
   `~/.cache/opencode-mobile/cef/`; after that it starts offline. The virtual key bar
-  is hidden on desktop (there is a physical keyboard); typed keys reach the shell
-  through whichever window holds focus — the CEF window itself, the Compose
-  container's key forwarder, or the AWT toolkit listener — and Ctrl+V pastes.
+  is hidden on desktop (there is a physical keyboard). The browser canvas takes
+  keyboard focus so Chromium delivers keystrokes to xterm.js natively (clicking the
+  terminal focuses it); the Compose container's key forwarder and an AWT toolkit
+  listener cover the cases where it does not, each guarded so a key is never delivered
+  twice. Its background is the theme's base color, like the rest of the app. Ctrl+V
+  pastes; in the split layout the terminal opens beside the chat instead of over it,
+  and the chat menu can open the session's folder in the file manager or a terminal
+  there.
 - System dictation, notifications, widgets, the app lock and QR scanning are hidden
   rather than faked, following the iOS pattern. Settings follow the same rule: the
   desktop screen capabilities hide the touchscreen-only choices (chat swipes, the

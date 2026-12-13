@@ -190,6 +190,7 @@
     <string name="chat_action_fork">Bifurquer d’ici</string>
     <string name="chat_action_fork_hint">Ouvre une nouvelle session avec l’historique avant ce message ; celle-ci reste inchangée</string>
     <string name="chat_action_copy">Copier le texte</string>
+    <string name="chat_action_quote">Citer</string>
     <string name="chat_form_title">Question de l’agent</string>
     <string name="chat_form_submit">Envoyer la réponse</string>
     <string name="chat_form_dismiss">Ignorer</string>
@@ -206,6 +207,8 @@
     <string name="chat_open_file">Ouvrir le fichier</string>
     <string name="chat_more">Plus d’options</string>
     <string name="chat_mcps">Serveurs MCP</string>
+    <string name="chat_open_folder">Ouvrir le dossier dans le gestionnaire de fichiers</string>
+    <string name="chat_open_terminal_here">Ouvrir un terminal ici</string>
     <string name="chat_pin">Épingler</string>
     <string name="chat_unpin">Désépingler</string>
     <string name="chat_pinned">Épinglée</string>

@@ -17,6 +17,15 @@
     <string name="app_shortcut_back">Назад</string>
     <string name="app_shortcut_send">Отправить сообщение; Shift+Enter для новой строки</string>
     <string name="app_shortcut_tab_clicks">Средняя кнопка по вкладке закрывает её; правая кнопка по сеансу открывает его действия</string>
+    <string name="app_shortcut_sidebar">Показать или скрыть список сеансов</string>
+    <string name="app_shortcut_switcher">Быстрый переключатель сеансов</string>
+    <string name="app_quick_switcher_hint">Перейти к сеансу…</string>
+    <string name="app_quick_switcher_empty">Нет подходящих сеансов</string>
+    <string name="app_tab_close">Закрыть вкладку</string>
+    <string name="app_tab_close_others">Закрыть другие вкладки</string>
+    <string name="app_tab_close_right">Закрыть вкладки справа</string>
+    <string name="app_tab_reopen">Повторно открыть закрытую вкладку</string>
+    <string name="app_tab_pop_out">Открыть в новом окне</string>
     <string name="app_show_sessions">Показать сессии</string>
     <string name="app_session_drawer">Список чатов</string>
     <string name="app_share_needs_server">Подключитесь к серверу, чтобы начать сессию с общим контентом. До этого он будет ждать здесь.</string>

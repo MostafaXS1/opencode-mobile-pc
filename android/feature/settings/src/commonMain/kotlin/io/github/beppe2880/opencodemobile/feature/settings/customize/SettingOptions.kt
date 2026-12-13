@@ -109,7 +109,16 @@ enum class SettingOption(val fields: List<String>, val requires: SettingOption? 
  * Properties no option changes: the one-time notifications explanation, and how Settings itself
  * looks (the edit marks and the preview size of the previews, the style picked at its top).
  */
-internal val UNLISTED_FIELDS = setOf("notificationsIntroShown", "showEditMarks", "settingsStyle", "settingsPreviewFraction")
+internal val UNLISTED_FIELDS = setOf(
+    "notificationsIntroShown",
+    "showEditMarks",
+    "settingsStyle",
+    "settingsPreviewFraction",
+    // Desktop window/session state, restored and saved by the app itself.
+    "sidebarWidthDp",
+    "openSessionTabs",
+    "activeSessionTab",
+)
 
 /** Every option of this part of a preview, applying or not. */
 val SettingsPart.options: List<SettingOption>

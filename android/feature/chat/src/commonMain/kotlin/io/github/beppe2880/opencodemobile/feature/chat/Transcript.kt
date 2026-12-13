@@ -15,7 +15,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -28,6 +30,10 @@ import androidx.compose.material.icons.automirrored.outlined.CallSplit
 import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.FormatQuote
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -52,10 +58,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import io.github.beppe2880.opencodemobile.core.domain.SettingsPart
 import io.github.beppe2880.opencodemobile.core.ui.components.LocalEditMode
@@ -67,6 +77,7 @@ import io.github.beppe2880.opencodemobile.core.ui.components.OcSkeleton
 import io.github.beppe2880.opencodemobile.core.ui.components.OcSpinner
 import io.github.beppe2880.opencodemobile.core.ui.components.editable
 import io.github.beppe2880.opencodemobile.core.ui.markdown.MarkdownCache
+import io.github.beppe2880.opencodemobile.core.ui.platform.desktopFormFactor
 import io.github.beppe2880.opencodemobile.core.ui.theme.OcRadius
 import io.github.beppe2880.opencodemobile.core.ui.theme.OcSpacing
 import io.github.beppe2880.opencodemobile.core.ui.theme.OcTheme
@@ -74,6 +85,7 @@ import io.github.beppe2880.opencodemobile.feature.chat.resources.Res
 import io.github.beppe2880.opencodemobile.feature.chat.resources.chat_action_copy
 import io.github.beppe2880.opencodemobile.feature.chat.resources.chat_action_fork
 import io.github.beppe2880.opencodemobile.feature.chat.resources.chat_action_fork_hint
+import io.github.beppe2880.opencodemobile.feature.chat.resources.chat_action_quote
 import io.github.beppe2880.opencodemobile.feature.chat.resources.chat_action_revert
 import io.github.beppe2880.opencodemobile.feature.chat.resources.chat_action_revert_hint
 import io.github.beppe2880.opencodemobile.feature.chat.resources.chat_jump_latest
@@ -84,6 +96,7 @@ import io.github.beppe2880.opencodemobile.feature.chat.resources.chat_older_retr
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.roundToInt
 
 /** Rows from the oldest loaded one at which the next older page is requested. */
 private const val LOAD_OLDER_WITHIN = 8
@@ -379,105 +392,180 @@ internal fun TranscriptItem(
     val modifier = item.part()?.let { modifier.editable(it, LocalEditMode.current) } ?: modifier
     val onToggle: (String) -> Unit = { key -> onEvent(ChatEvent.Toggle(key)) }
     val onSetGroupExpanded: (String, Boolean) -> Unit = { key, expanded -> onEvent(ChatEvent.SetGroupExpanded(key, expanded)) }
-    when (item) {
-        is ChatItem.User -> UserBubble(
-            item = item,
-            modifier = modifier,
-            onLongPress = if (item.pending || onUserActions == null) null else { { onUserActions(item.key) } },
-            onOpenImage = { index ->
-                val ref = ChatImageRef.Prompt(item.key, index)
-                onEvent(if (state.imageSelection != null && !item.pending) ChatEvent.ToggleImage(ref) else ChatEvent.OpenImage(item.key, index))
-            },
-            onImageLongPress = if (item.pending) null else { { onEvent(ChatEvent.SelectImage(ChatImageRef.Prompt(item.key, it))) } },
-            selectedImages = state.imageSelection?.takeIf { !item.pending }?.let { selection ->
-                selection.mapNotNullTo(HashSet()) { ref -> (ref as? ChatImageRef.Prompt)?.takeIf { it.messageId == item.key }?.index }
-            },
-            imageGroupActions = if (!item.pending && item.images.size > 1 && state.imageSelection != null) {
-                {
-                    ImageGroupToggle(
-                        item.key,
-                        allSelected = item.images.indices.all { ChatImageRef.Prompt(item.key, it) in state.imageSelection.orEmpty() },
-                        enabled = !state.exportingImages,
-                        onSelect = { onEvent(ChatEvent.SelectMessageImages(item.key, it)) },
-                    )
+    // Desktop: right-clicking a message opens its copy/quote menu at the cursor (the
+    // long-press sheet stays the touch route to the same actions for prompts).
+    val itemText = item.copyText()
+    val showContextMenu = desktopFormFactor && itemText != null && !(item is ChatItem.User && item.pending)
+    var contextMenuOpen by remember { mutableStateOf(false) }
+    var menuOffset by remember { mutableStateOf(Offset.Zero) }
+    Box(
+        Modifier.then(
+            if (showContextMenu) {
+                Modifier.pointerInput(item.key) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull() ?: continue
+                            if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
+                                menuOffset = change.position
+                                contextMenuOpen = true
+                                change.consume()
+                            }
+                        }
+                    }
                 }
             } else {
-                null
+                Modifier
             },
-            imageSize = state.attachedImageSize,
-            directory = state.directory,
-            onOpenFile = { onEvent(ChatEvent.OpenFile(it)) },
-        )
-        is ChatItem.Text -> AssistantText(item, cache, modifier)
-        is ChatItem.Reasoning -> ReasoningBlock(
-            item = item,
-            expanded = isExpanded("r:${item.key}"),
-            onToggle = { onToggle("r:${item.key}") },
-            modifier = modifier,
-            live = state.live,
-        )
-        is ChatItem.Thoughts -> ThoughtsGroup(
-            item = item,
-            expanded = isExpanded("t:${item.key}"),
-            isExpanded = isExpanded,
-            onToggle = onToggle,
-            modifier = modifier,
-            live = state.live,
-        )
-        is ChatItem.Tools -> WithToolMedia(item.media, state, onEvent, modifier) { groupModifier ->
-            val key = "g:${item.key}"
-            ToolsGroup(
+        ),
+    ) {
+        when (item) {
+            is ChatItem.User -> UserBubble(
                 item = item,
+                modifier = modifier,
+                onLongPress = if (item.pending || onUserActions == null) null else { { onUserActions(item.key) } },
+                onOpenImage = { index ->
+                    val ref = ChatImageRef.Prompt(item.key, index)
+                    onEvent(if (state.imageSelection != null && !item.pending) ChatEvent.ToggleImage(ref) else ChatEvent.OpenImage(item.key, index))
+                },
+                onImageLongPress = if (item.pending) null else { { onEvent(ChatEvent.SelectImage(ChatImageRef.Prompt(item.key, it))) } },
+                selectedImages = state.imageSelection?.takeIf { !item.pending }?.let { selection ->
+                    selection.mapNotNullTo(HashSet()) { ref -> (ref as? ChatImageRef.Prompt)?.takeIf { it.messageId == item.key }?.index }
+                },
+                imageGroupActions = if (!item.pending && item.images.size > 1 && state.imageSelection != null) {
+                    {
+                        ImageGroupToggle(
+                            item.key,
+                            allSelected = item.images.indices.all { ChatImageRef.Prompt(item.key, it) in state.imageSelection.orEmpty() },
+                            enabled = !state.exportingImages,
+                            onSelect = { onEvent(ChatEvent.SelectMessageImages(item.key, it)) },
+                        )
+                    }
+                } else {
+                    null
+                },
+                imageSize = state.attachedImageSize,
                 directory = state.directory,
-                defaultExpanded = defaultToolsExpanded || keptOpen(item.key),
-                manual = state.groupExpansion[key],
-                onExpandedChange = { onSetGroupExpanded(key, it) },
+                onOpenFile = { onEvent(ChatEvent.OpenFile(it)) },
+            )
+            is ChatItem.Text -> AssistantText(item, cache, modifier)
+            is ChatItem.Reasoning -> ReasoningBlock(
+                item = item,
+                expanded = isExpanded("r:${item.key}"),
+                onToggle = { onToggle("r:${item.key}") },
+                modifier = modifier,
+                live = state.live,
+            )
+            is ChatItem.Thoughts -> ThoughtsGroup(
+                item = item,
+                expanded = isExpanded("t:${item.key}"),
                 isExpanded = isExpanded,
                 onToggle = onToggle,
-                onOpenSession = { onEvent(ChatEvent.OpenSession(it)) },
-                onOpenFile = { onEvent(ChatEvent.OpenFile(it)) },
-                modifier = groupModifier,
+                modifier = modifier,
                 live = state.live,
-                fullCommands = state.showFullCommands,
-                inLiveGroup = item.key == liveGroupKey,
-                details = state.showToolDetails || keptOpen(item.key),
-                onCopy = onCopy,
-                revealed = revealed,
             )
-        }
-        is ChatItem.Activity -> WithToolMedia(item.media, state, onEvent, modifier) { groupModifier ->
-            ActivityGroup(
+            is ChatItem.Tools -> WithToolMedia(item.media, state, onEvent, modifier) { groupModifier ->
+                val key = "g:${item.key}"
+                ToolsGroup(
+                    item = item,
+                    directory = state.directory,
+                    defaultExpanded = defaultToolsExpanded || keptOpen(item.key),
+                    manual = state.groupExpansion[key],
+                    onExpandedChange = { onSetGroupExpanded(key, it) },
+                    isExpanded = isExpanded,
+                    onToggle = onToggle,
+                    onOpenSession = { onEvent(ChatEvent.OpenSession(it)) },
+                    onOpenFile = { onEvent(ChatEvent.OpenFile(it)) },
+                    modifier = groupModifier,
+                    live = state.live,
+                    fullCommands = state.showFullCommands,
+                    inLiveGroup = item.key == liveGroupKey,
+                    details = state.showToolDetails || keptOpen(item.key),
+                    onCopy = onCopy,
+                    revealed = revealed,
+                )
+            }
+            is ChatItem.Activity -> WithToolMedia(item.media, state, onEvent, modifier) { groupModifier ->
+                ActivityGroup(
+                    item = item,
+                    directory = state.directory,
+                    defaultExpanded = defaultToolsExpanded || keptOpen(item.key),
+                    manual = state.groupExpansion["a:${item.key}"],
+                    toolGroupExpansion = state.groupExpansion,
+                    onSetGroupExpanded = onSetGroupExpanded,
+                    inLiveGroup = item.key == liveGroupKey,
+                    details = state.showToolDetails || keptOpen(item.key),
+                    defaultToolsExpanded = defaultToolsExpanded,
+                    isExpanded = isExpanded,
+                    onToggle = onToggle,
+                    onOpenSession = { onEvent(ChatEvent.OpenSession(it)) },
+                    onOpenFile = { onEvent(ChatEvent.OpenFile(it)) },
+                    modifier = groupModifier,
+                    live = state.live,
+                    fullCommands = state.showFullCommands,
+                    onCopy = onCopy,
+                    revealed = revealed,
+                )
+            }
+            is ChatItem.Error -> ErrorRow(item, modifier)
+            is ChatItem.Notice -> NoticeRow(
                 item = item,
-                directory = state.directory,
-                defaultExpanded = defaultToolsExpanded || keptOpen(item.key),
-                manual = state.groupExpansion["a:${item.key}"],
-                toolGroupExpansion = state.groupExpansion,
-                onSetGroupExpanded = onSetGroupExpanded,
-                inLiveGroup = item.key == liveGroupKey,
-                details = state.showToolDetails || keptOpen(item.key),
-                defaultToolsExpanded = defaultToolsExpanded,
-                isExpanded = isExpanded,
-                onToggle = onToggle,
-                onOpenSession = { onEvent(ChatEvent.OpenSession(it)) },
-                onOpenFile = { onEvent(ChatEvent.OpenFile(it)) },
-                modifier = groupModifier,
-                live = state.live,
-                fullCommands = state.showFullCommands,
-                onCopy = onCopy,
-                revealed = revealed,
+                cache = cache,
+                expanded = isExpanded("n:${item.key}"),
+                onToggle = { onToggle("n:${item.key}") },
+                modifier = modifier,
             )
+            is ChatItem.Shell -> ShellBlock(item, modifier)
+            is ChatItem.Footer -> TurnFooter(item, onCopy, modifier.padding(bottom = OcSpacing.md), showCost = state.showCost)
+            is ChatItem.Working -> WorkingRow(modifier)
         }
-        is ChatItem.Error -> ErrorRow(item, modifier)
-        is ChatItem.Notice -> NoticeRow(
-            item = item,
-            cache = cache,
-            expanded = isExpanded("n:${item.key}"),
-            onToggle = { onToggle("n:${item.key}") },
-            modifier = modifier,
-        )
-        is ChatItem.Shell -> ShellBlock(item, modifier)
-        is ChatItem.Footer -> TurnFooter(item, onCopy, modifier.padding(bottom = OcSpacing.md), showCost = state.showCost)
-        is ChatItem.Working -> WorkingRow(modifier)
+        if (showContextMenu && itemText != null) {
+            val itemColors = OcTheme.colors
+
+            @Composable
+            fun entry(
+                label: String,
+                icon: androidx.compose.ui.graphics.vector.ImageVector,
+                tag: String,
+                onClick: () -> Unit,
+            ) {
+                DropdownMenuItem(
+                    text = { Text(label, style = MaterialTheme.typography.titleSmall) },
+                    leadingIcon = {
+                        Icon(icon, null, tint = itemColors.iconBase, modifier = Modifier.size(18.dp))
+                    },
+                    onClick = onClick,
+                    modifier = Modifier.testTag(tag),
+                )
+            }
+            Box(
+                Modifier.offset {
+                    IntOffset(menuOffset.x.roundToInt(), menuOffset.y.roundToInt())
+                },
+            ) {
+                DropdownMenu(expanded = contextMenuOpen, onDismissRequest = { contextMenuOpen = false }) {
+                    entry(stringResource(Res.string.chat_action_copy), Icons.Outlined.ContentCopy, "chat_item_menu_copy") {
+                        contextMenuOpen = false
+                        onCopy(itemText)
+                    }
+                    entry(stringResource(Res.string.chat_action_quote), Icons.Outlined.FormatQuote, "chat_item_menu_quote") {
+                        contextMenuOpen = false
+                        onEvent(ChatEvent.Quote(itemText))
+                    }
+                    if (item is ChatItem.User) {
+                        HorizontalDivider()
+                        entry(stringResource(Res.string.chat_action_revert), Icons.AutoMirrored.Outlined.Undo, "chat_item_menu_revert") {
+                            contextMenuOpen = false
+                            onEvent(ChatEvent.Revert(item.key))
+                        }
+                        entry(stringResource(Res.string.chat_action_fork), Icons.AutoMirrored.Outlined.CallSplit, "chat_item_menu_fork") {
+                            contextMenuOpen = false
+                            onEvent(ChatEvent.Fork(item.key))
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -532,6 +620,16 @@ private fun WithToolMedia(
             },
         )
     }
+}
+
+/** The text a right-click copy takes from this row, or null when it has none worth copying. */
+private fun ChatItem.copyText(): String? = when (this) {
+    is ChatItem.User -> text.takeIf { it.isNotBlank() }
+    is ChatItem.Text -> text.takeIf { it.isNotBlank() }
+    is ChatItem.Notice -> text.takeIf { it.isNotBlank() }
+    is ChatItem.Error -> text.takeIf { it.isNotBlank() }
+    is ChatItem.Shell -> (command + "\n" + output).takeIf { command.isNotBlank() }
+    else -> null
 }
 
 /**

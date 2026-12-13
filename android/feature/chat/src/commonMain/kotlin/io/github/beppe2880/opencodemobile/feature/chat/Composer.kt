@@ -93,6 +93,7 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
@@ -102,7 +103,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -237,6 +240,7 @@ internal fun Composer(
             // A quote from the transcript or an undone prompt: the cursor waits after it with the keyboard open.
             val focus = remember { FocusRequester() }
             val keyboard = LocalSoftwareKeyboardController.current
+            val clipboard = LocalClipboardManager.current
             LaunchedEffect(state.composerFocus) {
                 if (state.composerFocus > 0) {
                     runCatching { focus.requestFocus() }
@@ -299,7 +303,7 @@ internal fun Composer(
                                 onEvent(ChatEvent.DraftChanged(cleaned))
                             }
                             val ui = currentUiState
-                            if (!ui.sending && !ui.reverting && !ui.creatingSession &&
+                            if (!ui.reverting && !ui.creatingSession &&
                                 (cleaned.isNotBlank() || ui.uploads.isNotEmpty())
                             ) {
                                 onEvent(ChatEvent.Send)
@@ -355,6 +359,32 @@ internal fun Composer(
                                 if (event.key == Key.ShiftLeft || event.key == Key.ShiftRight) {
                                     shiftHeld = event.type == KeyEventType.KeyDown
                                     false
+                                } else if (desktopFormFactor && event.type == KeyEventType.KeyDown &&
+                                    event.isCtrlPressed && !event.isMetaPressed &&
+                                    (event.key == Key.A || event.key == Key.C || event.key == Key.X)
+                                ) {
+                                    // Handled here, not left to the field's own shortcuts: on
+                                    // desktop the first Ctrl+C/X after a focus change was lost.
+                                    val sel = text.selection
+                                    when (event.key) {
+                                        Key.A -> {
+                                            text.edit { selection = TextRange(0, length) }
+                                            true
+                                        }
+                                        Key.C -> if (sel.collapsed) {
+                                            false
+                                        } else {
+                                            clipboard.setText(AnnotatedString(text.text.substring(sel.min, sel.max)))
+                                            true
+                                        }
+                                        else -> if (sel.collapsed) {
+                                            false
+                                        } else {
+                                            clipboard.setText(AnnotatedString(text.text.substring(sel.min, sel.max)))
+                                            text.edit { replace(sel.min, sel.max, "") }
+                                            true
+                                        }
+                                    }
                                 } else if (desktopFormFactor && onPaste != null &&
                                     event.type == KeyEventType.KeyDown && event.key == Key.V &&
                                     event.isCtrlPressed && hasClipboardImage()
@@ -367,7 +397,7 @@ internal fun Composer(
                                     (event.key == Key.Enter || event.key == Key.NumPadEnter) &&
                                     !event.isShiftPressed && !event.isCtrlPressed && !event.isMetaPressed
                                 ) {
-                                    if (state.canSend) onEvent(ChatEvent.Send)
+                                    if (state.draft.isNotBlank() || state.uploads.isNotEmpty()) onEvent(ChatEvent.Send)
                                     true
                                 } else {
                                     false
@@ -388,7 +418,7 @@ internal fun Composer(
                                             (event.key == Key.Enter || event.key == Key.NumPadEnter) &&
                                             !event.isShiftPressed && !event.isCtrlPressed && !event.isMetaPressed
                                         ) {
-                                            if (state.canSend) onEvent(ChatEvent.Send)
+                                            if (state.draft.isNotBlank() || state.uploads.isNotEmpty()) onEvent(ChatEvent.Send)
                                             true
                                         } else {
                                             false
@@ -401,7 +431,7 @@ internal fun Composer(
                                             (event.key == Key.Enter || event.key == Key.NumPadEnter) &&
                                             !event.isShiftPressed && !event.isCtrlPressed && !event.isMetaPressed
                                         ) {
-                                            if (state.canSend) onEvent(ChatEvent.Send)
+                                            if (state.draft.isNotBlank() || state.uploads.isNotEmpty()) onEvent(ChatEvent.Send)
                                             true
                                         } else {
                                             false
@@ -499,7 +529,7 @@ internal fun Composer(
                             modifier = Modifier.testTag("chat_stop_button"),
                         )
                     }
-                    if (!state.running || state.draft.isNotBlank()) {
+                    if (!state.running || state.draft.isNotBlank() || state.uploads.isNotEmpty()) {
                         OcRoundIconButton(
                             icon = if (state.running) Icons.AutoMirrored.Outlined.Send else Icons.Outlined.ArrowUpward,
                             contentDescription = stringResource(if (state.isBtw) Res.string.chat_btw_ask else Res.string.chat_send),
@@ -507,7 +537,8 @@ internal fun Composer(
                                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 onEvent(ChatEvent.Send)
                             },
-                            enabled = state.canSend,
+                            // While a send is still settling the click queues the next one.
+                            enabled = state.canSend || state.sending,
                             modifier = Modifier.testTag("chat_send_button"),
                         )
                     }

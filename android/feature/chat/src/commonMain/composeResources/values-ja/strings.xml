@@ -180,6 +180,7 @@
     <string name="chat_action_fork">ここから分岐</string>
     <string name="chat_action_fork_hint">このメッセージより前の履歴で新しいセッションを開きます。このセッションはそのまま残ります</string>
     <string name="chat_action_copy">テキストをコピー</string>
+    <string name="chat_action_quote">引用</string>
     <string name="chat_form_title">エージェントからの質問</string>
     <string name="chat_form_submit">回答を送信</string>
     <string name="chat_form_dismiss">閉じる</string>
@@ -195,6 +196,8 @@
     <string name="chat_open_file">ファイルを開く</string>
     <string name="chat_more">その他のオプション</string>
     <string name="chat_mcps">MCP サーバー</string>
+    <string name="chat_open_folder">ファイルマネージャーでフォルダーを開く</string>
+    <string name="chat_open_terminal_here">ここでターミナルを開く</string>
     <string name="chat_pin">固定</string>
     <string name="chat_unpin">固定を解除</string>
     <string name="chat_pinned">固定済み</string>

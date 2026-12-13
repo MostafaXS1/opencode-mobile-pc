@@ -180,6 +180,7 @@
     <string name="chat_action_fork">从此处分叉</string>
     <string name="chat_action_fork_hint">用此消息之前的历史打开一个新会话；当前会话保持不变</string>
     <string name="chat_action_copy">复制文本</string>
+    <string name="chat_action_quote">引用</string>
     <string name="chat_form_title">智能体提问</string>
     <string name="chat_form_submit">发送回答</string>
     <string name="chat_form_dismiss">忽略</string>
@@ -195,6 +196,8 @@
     <string name="chat_open_file">打开文件</string>
     <string name="chat_more">更多选项</string>
     <string name="chat_mcps">MCP 服务器</string>
+    <string name="chat_open_folder">在文件管理器中打开文件夹</string>
+    <string name="chat_open_terminal_here">在此处打开终端</string>
     <string name="chat_pin">置顶</string>
     <string name="chat_unpin">取消置顶</string>
     <string name="chat_pinned">已置顶</string>

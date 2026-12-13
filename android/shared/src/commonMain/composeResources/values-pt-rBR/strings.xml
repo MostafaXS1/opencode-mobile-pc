@@ -17,6 +17,15 @@
     <string name="app_shortcut_back">Voltar</string>
     <string name="app_shortcut_send">Enviar uma mensagem; Shift+Enter para uma nova linha</string>
     <string name="app_shortcut_tab_clicks">Clique do meio em uma aba para fechá-la; clique direito em uma sessão para suas ações</string>
+    <string name="app_shortcut_sidebar">Mostrar ou ocultar a lista de sessões</string>
+    <string name="app_shortcut_switcher">Alternador rápido de sessão</string>
+    <string name="app_quick_switcher_hint">Ir para uma sessão…</string>
+    <string name="app_quick_switcher_empty">Nenhuma sessão corresponde</string>
+    <string name="app_tab_close">Fechar aba</string>
+    <string name="app_tab_close_others">Fechar as outras abas</string>
+    <string name="app_tab_close_right">Fechar abas à direita</string>
+    <string name="app_tab_reopen">Reabrir aba fechada</string>
+    <string name="app_tab_pop_out">Abrir em nova janela</string>
     <string name="app_show_sessions">Mostrar sessões</string>
     <string name="app_session_drawer">Lista de chats</string>
     <string name="app_share_needs_server">Conecte-se a um servidor para iniciar uma sessão com o conteúdo compartilhado. Ele fica aqui até lá.</string>

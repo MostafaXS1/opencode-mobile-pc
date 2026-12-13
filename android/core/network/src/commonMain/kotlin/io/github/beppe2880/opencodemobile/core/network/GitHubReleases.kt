@@ -125,7 +125,11 @@ class GitHubReleases(
      * with the checksums file beside it when there is one. Null when it ships none.
      */
     private fun apkOf(assets: List<Asset>): ReleaseApk? {
-        val apk = assets.firstOrNull { it.name.endsWith(".apk") && it.downloadUrl.startsWith(DOWNLOAD_BASE) } ?: return null
+        // Android releases ship the APK; the desktop fork's releases ship the AppImage,
+        // which the desktop installer downloads and swaps in place the same way.
+        val apk = assets.firstOrNull {
+            (it.name.endsWith(".apk") || it.name.contains("AppImage")) && it.downloadUrl.startsWith(DOWNLOAD_BASE)
+        } ?: return null
         val checksums = assets.firstOrNull { it.name == CHECKSUMS_ASSET && it.downloadUrl.startsWith(DOWNLOAD_BASE) }
         return ReleaseApk(apk.downloadUrl, apk.size, checksums?.downloadUrl)
     }
@@ -154,7 +158,9 @@ class GitHubReleases(
 
         /** Releases read for the What's New page: one page of the GitHub API. */
         const val HISTORY_COUNT = 30
-        private const val REPOSITORY = "beppe2880/opencode-mobile"
+
+        // The desktop port's fork: releases here carry the AppImage/deb/rpm builds.
+        private const val REPOSITORY = "MostafaXS1/opencode-mobile-pc"
         private const val RELEASES_URL = "https://api.github.com/repos/$REPOSITORY/releases"
         private const val RELEASES_PAGE = "https://github.com/$REPOSITORY/releases/"
         private const val DOWNLOAD_BASE = "https://github.com/$REPOSITORY/releases/download/"

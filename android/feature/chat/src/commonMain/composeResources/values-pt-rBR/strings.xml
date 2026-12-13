@@ -190,6 +190,7 @@
     <string name="chat_action_fork">Ramificar daqui</string>
     <string name="chat_action_fork_hint">Abre uma nova sessão com o histórico anterior a esta mensagem; esta continua igual</string>
     <string name="chat_action_copy">Copiar texto</string>
+    <string name="chat_action_quote">Citar</string>
     <string name="chat_form_title">Pergunta do agente</string>
     <string name="chat_form_submit">Enviar resposta</string>
     <string name="chat_form_dismiss">Dispensar</string>
@@ -206,6 +207,8 @@
     <string name="chat_open_file">Abrir arquivo</string>
     <string name="chat_more">Mais opções</string>
     <string name="chat_mcps">Servidores MCP</string>
+    <string name="chat_open_folder">Abrir pasta no gerenciador de arquivos</string>
+    <string name="chat_open_terminal_here">Abrir terminal aqui</string>
     <string name="chat_pin">Fixar</string>
     <string name="chat_unpin">Desafixar</string>
     <string name="chat_pinned">Fixada</string>

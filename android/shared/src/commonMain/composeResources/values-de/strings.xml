@@ -17,6 +17,15 @@
     <string name="app_shortcut_back">Zurück</string>
     <string name="app_shortcut_send">Nachricht senden; Umschalt+Eingabe für eine neue Zeile</string>
     <string name="app_shortcut_tab_clicks">Mittelklick auf einen Tab schließt ihn; Rechtsklick auf eine Sitzung für ihre Aktionen</string>
+    <string name="app_shortcut_sidebar">Sitzungsliste anzeigen oder ausblenden</string>
+    <string name="app_shortcut_switcher">Schneller Sitzungswechsel</string>
+    <string name="app_quick_switcher_hint">Zu einer Sitzung springen…</string>
+    <string name="app_quick_switcher_empty">Keine Sitzung entspricht</string>
+    <string name="app_tab_close">Tab schließen</string>
+    <string name="app_tab_close_others">Andere Tabs schließen</string>
+    <string name="app_tab_close_right">Tabs rechts schließen</string>
+    <string name="app_tab_reopen">Geschlossenen Tab erneut öffnen</string>
+    <string name="app_tab_pop_out">In neuem Fenster öffnen</string>
     <string name="app_show_sessions">Sitzungen anzeigen</string>
     <string name="app_session_drawer">Chatliste</string>
     <string name="app_share_needs_server">Verbinde dich mit einem Server, um mit dem geteilten Inhalt eine Sitzung zu starten. Bis dahin wartet er hier.</string>

@@ -17,6 +17,15 @@
     <string name="app_shortcut_back">Revenir en arrière</string>
     <string name="app_shortcut_send">Envoyer un message ; Maj+Entrée pour un saut de ligne</string>
     <string name="app_shortcut_tab_clicks">Clic du milieu sur un onglet pour le fermer ; clic droit sur une session pour ses actions</string>
+    <string name="app_shortcut_sidebar">Afficher ou masquer la liste des sessions</string>
+    <string name="app_shortcut_switcher">Sélection rapide de session</string>
+    <string name="app_quick_switcher_hint">Aller à une session…</string>
+    <string name="app_quick_switcher_empty">Aucune session ne correspond</string>
+    <string name="app_tab_close">Fermer l'onglet</string>
+    <string name="app_tab_close_others">Fermer les autres onglets</string>
+    <string name="app_tab_close_right">Fermer les onglets à droite</string>
+    <string name="app_tab_reopen">Rouvrir l'onglet fermé</string>
+    <string name="app_tab_pop_out">Ouvrir dans une nouvelle fenêtre</string>
     <string name="app_show_sessions">Afficher les sessions</string>
     <string name="app_session_drawer">Liste des discussions</string>
     <string name="app_share_needs_server">Connectez-vous à un serveur pour démarrer une session avec le contenu partagé. Il attend ici jusque-là.</string>

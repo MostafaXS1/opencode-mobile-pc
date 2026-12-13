@@ -62,6 +62,6 @@ class GitHubUpdateFlowTest {
     }
 
     private companion object {
-        const val PAGE = "https://github.com/beppe2880/opencode-mobile/releases/tag/v"
+        const val PAGE = "https://github.com/MostafaXS1/opencode-mobile-pc/releases/tag/v"
     }
 }

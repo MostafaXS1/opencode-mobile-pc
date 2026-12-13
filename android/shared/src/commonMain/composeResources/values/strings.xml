@@ -17,6 +17,15 @@
     <string name="app_shortcut_back">Go back</string>
     <string name="app_shortcut_send">Send a message; Shift+Enter for a new line</string>
     <string name="app_shortcut_tab_clicks">Middle-click a tab to close it; right-click a session for its actions</string>
+    <string name="app_shortcut_sidebar">Show or hide the session list</string>
+    <string name="app_shortcut_switcher">Quick session switcher</string>
+    <string name="app_quick_switcher_hint">Jump to a session…</string>
+    <string name="app_quick_switcher_empty">No sessions match</string>
+    <string name="app_tab_close">Close tab</string>
+    <string name="app_tab_close_others">Close other tabs</string>
+    <string name="app_tab_close_right">Close tabs to the right</string>
+    <string name="app_tab_reopen">Reopen closed tab</string>
+    <string name="app_tab_pop_out">Open in new window</string>
     <string name="app_show_sessions">Show sessions</string>
     <string name="app_session_drawer">Chat list</string>
     <string name="app_share_needs_server">Connect to a server to start a session with the shared content. It waits here until then.</string>
