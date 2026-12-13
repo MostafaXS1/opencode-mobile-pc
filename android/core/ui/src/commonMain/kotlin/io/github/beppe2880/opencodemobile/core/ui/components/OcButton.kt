@@ -123,7 +123,12 @@ fun OcIconButton(
     if (desktopFormFactor && contentDescription != null) {
         TooltipBox(
             positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
-            tooltip = { PlainTooltip { Text(contentDescription) } },
+            tooltip = {
+                PlainTooltip(
+                    containerColor = OcTheme.colors.bgInverse,
+                    contentColor = OcTheme.colors.textInverse,
+                ) { Text(contentDescription) }
+            },
             state = rememberTooltipState(),
         ) {
             button()
