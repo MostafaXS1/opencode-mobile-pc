@@ -419,25 +419,22 @@ private fun WindowTitleBar(
                     var dragging = false
                     var pressActive = false
                     // True once the WM has taken over this drag (see below). A handoff
-                    // the WM ignores (it never moves the window) is retried once with
-                    // the other EWMH source value, then the manual drag resumes — a
-                    // sent client message alone proves nothing.
+                    // the WM ignores (the window never moves although the pointer
+                    // travels) falls back to manual dragging, caught up to where the
+                    // window would have been — a sent client message alone proves
+                    // nothing.
                     var nativeMove = false
-                    var nativeSource = 0
-                    var nativeSinceMs = 0L
                     var nativeStartLocation = Point()
                     var nativeStartScreen = Point()
 
-                    fun tryNativeMove(scr: Point, source: Int): Boolean {
+                    fun tryNativeMove(scr: Point): Boolean {
                         val handed = try {
-                            NativeWindowControl.beginMove(window, scr.x, scr.y, source)
+                            NativeWindowControl.beginMove(window, scr.x, scr.y)
                         } catch (t: Throwable) {
                             false
                         }
                         if (handed) {
                             nativeMove = true
-                            nativeSource = source
-                            nativeSinceMs = System.currentTimeMillis()
                             nativeStartLocation = window.location
                             nativeStartScreen = scr
                         }
@@ -453,7 +450,6 @@ private fun WindowTitleBar(
                                         pressActive = true
                                         dragging = false
                                         nativeMove = false
-                                        nativeSource = 0
                                         startLocation = window.location
                                         startScreen = Point(
                                             startLocation.x + change.position.x.roundToInt(),
@@ -493,7 +489,6 @@ private fun WindowTitleBar(
                                     pressActive = false
                                     dragging = false
                                     nativeMove = false
-                                    nativeSource = 0
                                 }
                                 pressActive -> {
                                     val locationNow = window.location
@@ -507,22 +502,20 @@ private fun WindowTitleBar(
                                             (screen.x - nativeStartScreen.x).toFloat(),
                                             (screen.y - nativeStartScreen.y).toFloat(),
                                         )
-                                        val ignored = window.location == nativeStartLocation &&
-                                            System.currentTimeMillis() - nativeSinceMs > 150 && travelled > 24f
+                                        val ignored = window.location == nativeStartLocation && travelled > 16f
                                         if (!ignored) {
                                             // The WM owns this drag; never fight it by hand.
                                             change.consume()
                                             continue
                                         }
-                                        if (nativeSource == 1 && tryNativeMove(screen, 2)) {
-                                            change.consume()
-                                            continue
-                                        }
-                                        // Still ignored: resume manual dragging, re-anchored
-                                        // at the current pointer so there is no jump.
+                                        // Ignored: resume manual dragging caught up to where
+                                        // the window would have been, so there is neither
+                                        // dead time nor a trailing offset.
                                         nativeMove = false
-                                        nativeSource = 0
-                                        startLocation = window.location
+                                        startLocation = Point(
+                                            window.location.x + (screen.x - nativeStartScreen.x),
+                                            window.location.y + (screen.y - nativeStartScreen.y),
+                                        )
                                         startScreen = screen
                                     }
                                     if (!dragging) {
@@ -534,7 +527,7 @@ private fun WindowTitleBar(
                                         // previews and animations included) when one is
                                         // there; the manual tracking below is the fallback
                                         // for WM-less sessions (headless tests).
-                                        if (tryNativeMove(screen, 1)) {
+                                        if (tryNativeMove(screen)) {
                                             change.consume()
                                             continue
                                         }

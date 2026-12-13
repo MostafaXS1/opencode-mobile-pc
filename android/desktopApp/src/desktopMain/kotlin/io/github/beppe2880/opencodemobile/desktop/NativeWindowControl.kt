@@ -38,6 +38,12 @@ object NativeWindowControl {
 
         fun XSendEvent(display: Pointer, window: Long, propagate: Int, mask: Long, event: Pointer): Int
 
+        fun XUngrabPointer(display: Pointer, time: Long): Int
+
+        fun XFlush(display: Pointer): Int
+
+        fun XSync(display: Pointer, discard: Int): Int
+
         fun XFree(data: Pointer): Int
 
         fun XGetWindowProperty(
@@ -107,13 +113,31 @@ object NativeWindowControl {
      * with its own edge snapping (and preview) and animations. Returns false when no WM
      * took the move, so the caller can fall back to manual dragging.
      */
-    fun beginMove(window: Window, rootX: Int, rootY: Int, source: Int = 1): Boolean = synchronized(lock) {
+    fun beginMove(window: Window, rootX: Int, rootY: Int): Boolean = synchronized(lock) {
         if (!ensureDisplay() || !hasWindowManagerLocked()) return@synchronized false
         val xid = findWindowIdLocked() ?: return@synchronized false
         val atom = intern("_NET_WM_MOVERESIZE", onlyIfExists = true) ?: return@synchronized false
-        // EWMH: root_x, root_y, direction, button, source (1 = application, 2 = pager/other;
-        // some WMs only honor one of them, so the caller may retry with the other).
-        sendClientMessage(xid, atom, longArrayOf(rootX.toLong(), rootY.toLong(), MOVERESIZE_MOVE, 1, source.toLong()))
+        val lib = x11 ?: return@synchronized false
+        // SDL/Chromium recipe for frameless dragging: AWT grabbed the pointer on press,
+        // and the WM cannot take its own grab for the move until that grab is released.
+        // Ungrab on AWT's own display connection (the grab owner), then send. Source 0
+        // ("unknown") is what SDL sends; 1/2 were ignored by KWin in practice.
+        val sendDisplay = awtDisplay() ?: display ?: return@synchronized false
+        if (awtDisplay() != null) {
+            runCatching {
+                lib.XUngrabPointer(sendDisplay, 0)
+                lib.XFlush(sendDisplay)
+            }
+        }
+        // EWMH: root_x, root_y, direction, button, source.
+        val sent = sendClientMessage(
+            sendDisplay,
+            xid,
+            atom,
+            longArrayOf(rootX.toLong(), rootY.toLong(), MOVERESIZE_MOVE, 1, 0),
+        )
+        runCatching { lib.XSync(sendDisplay, 0) }
+        sent
     }
 
     /** Toggles maximization through the WM (animated), false to use Compose's placement. */
@@ -124,7 +148,8 @@ object NativeWindowControl {
         val vert = intern("_NET_WM_STATE_MAXIMIZED_VERT", onlyIfExists = true) ?: return@synchronized false
         val horz = intern("_NET_WM_STATE_MAXIMIZED_HORZ", onlyIfExists = true) ?: return@synchronized false
         // EWMH: action (2 = toggle), first property, second property, source, 0.
-        sendClientMessage(xid, stateAtom, longArrayOf(2, vert, horz, 1, 0))
+        val d = display ?: return@synchronized false
+        sendClientMessage(d, xid, stateAtom, longArrayOf(2, vert, horz, 1, 0))
     }
 
     // -- internals (all under lock) -------------------------------------------
@@ -191,9 +216,24 @@ object NativeWindowControl {
         return firstPidMatch.takeIf { it != 0L }
     }
 
-    private fun sendClientMessage(xid: Long, atom: Long, data: LongArray): Boolean {
+    /**
+     * AWT's own X display connection, via sun.awt.X11.XToolkit.getDisplay() (opened
+     * with --add-opens in the packaging). The pointer grab AWT took on press is owned
+     * by this connection, so only it can release the grab for the WM move.
+     */
+    private val awtDisplay: Pointer? by lazy {
+        runCatching {
+            val toolkit = Class.forName("sun.awt.X11.XToolkit")
+            val ptr = toolkit.getMethod("getDisplay").invoke(null) as? Long ?: return@runCatching null
+            if (ptr != 0L) Pointer.createConstant(ptr) else null
+        }.getOrNull()
+    }
+
+    private fun awtDisplay(): Pointer? = awtDisplay
+
+    private fun sendClientMessage(display: Pointer, xid: Long, atom: Long, data: LongArray): Boolean {
         val lib = x11 ?: return false
-        val d = display ?: return false
+        val d = display
         // XClientMessageEvent on LP64: type@0, serial@8, send_event@16, display@24,
         // window@32, message_type@40, format@48, data (5 longs) @56.
         val event = Memory(192)

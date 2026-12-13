@@ -38,6 +38,10 @@ compose.desktop {
     application {
         mainClass = "io.github.beppe2880.opencodemobile.desktop.MainKt"
         jvmArgs += "-DopencodeMobile.version=$appVersionName"
+        // NativeWindowControl reads AWT's own X display (XToolkit.getDisplay) so it can
+        // ungrab the pointer AWT grabbed on press before asking the WM to move the
+        // window — the same dance SDL/Chromium do for frameless dragging.
+        jvmArgs += "--add-opens=java.desktop/sun.awt.X11=ALL-UNNAMED"
         nativeDistributions {
             targetFormats(TargetFormat.Deb, TargetFormat.Rpm)
             packageName = "opencode-mobile"
