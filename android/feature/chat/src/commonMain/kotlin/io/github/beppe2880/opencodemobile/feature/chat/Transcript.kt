@@ -58,6 +58,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
@@ -259,7 +260,11 @@ internal fun Transcript(
                             onEvent = onEvent,
                             onCopy = onCopy,
                             cache = cache,
-                            modifier = Modifier.widthIn(max = state.columnMaxWidth).fillMaxWidth().padding(horizontal = OcSpacing.gutter),
+                            modifier =
+                            Modifier
+                                .widthIn(max = state.columnMaxWidth)
+                                .fillMaxWidth()
+                                .padding(horizontal = OcSpacing.gutter + state.fullWidthSideInset),
                             liveGroupKey = liveGroupKey,
                             keptOpen = keptOpen,
                             onUserActions = { actionsFor = it },
@@ -404,7 +409,9 @@ internal fun TranscriptItem(
                 Modifier.pointerInput(item.key) {
                     awaitPointerEventScope {
                         while (true) {
-                            val event = awaitPointerEvent()
+                            // Initial pass, so the press is consumed here — in the main pass
+                            // the text selection below would show its own context menu too.
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
                             val change = event.changes.firstOrNull() ?: continue
                             if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
                                 menuOffset = change.position

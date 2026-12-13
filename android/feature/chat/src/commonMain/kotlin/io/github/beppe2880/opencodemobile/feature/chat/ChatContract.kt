@@ -2,6 +2,7 @@ package io.github.beppe2880.opencodemobile.feature.chat
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import io.github.beppe2880.opencodemobile.core.domain.Agent
 import io.github.beppe2880.opencodemobile.core.domain.AppSettings
 import io.github.beppe2880.opencodemobile.core.domain.AttachedImageSize
@@ -298,6 +299,13 @@ internal val ChatState.columnMaxWidth: Dp
         ChatWidth.Wide -> OcSpacing.contentMaxWidth * 1.5f
         ChatWidth.Full -> Dp.Infinity
     }
+
+/**
+ * Extra side inset in [ChatWidth.Full] mode, about the width of the session-list pane
+ * handle: full-bleed text keeps a small margin instead of running edge to edge.
+ */
+internal val ChatState.fullWidthSideInset: Dp
+    get() = if (chatWidth == ChatWidth.Full) 24.dp else 0.dp
 
 /** The folder name of the header line, when [line] includes it. */
 internal fun headerFolder(line: ChatHeaderLine, directory: String): String? =

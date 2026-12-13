@@ -86,7 +86,7 @@ internal fun BottomArea(
             .widthIn(max = state.columnMaxWidth)
             .fillMaxWidth()
             .windowInsetsPadding(WindowInsets.navigationBars)
-            .padding(start = OcSpacing.md, end = OcSpacing.md, bottom = OcSpacing.md),
+            .padding(start = OcSpacing.md + state.fullWidthSideInset, end = OcSpacing.md + state.fullWidthSideInset, bottom = OcSpacing.md),
         verticalArrangement = Arrangement.spacedBy(OcSpacing.sm),
     ) {
         val offline = when (state.connection) {
