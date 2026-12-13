@@ -246,6 +246,13 @@ object NativeWindowControl {
         val sent = runCatching {
             lib.XSendEvent(d, root, 0, SUBSTRUCTURE_REDIRECT_MASK or SUBSTRUCTURE_NOTIFY_MASK, event)
         }.getOrDefault(0)
+        // XSendEvent only queues into the output buffer; without flush+sync the WM
+        // never sees the message (this is why drags worked — beginMove synced — but
+        // the maximize toggle, which did not, appeared dead).
+        runCatching {
+            lib.XFlush(d)
+            lib.XSync(d, 0)
+        }
         return sent != 0
     }
 
