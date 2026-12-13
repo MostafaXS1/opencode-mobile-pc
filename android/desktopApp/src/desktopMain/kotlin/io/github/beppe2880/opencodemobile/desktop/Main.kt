@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -41,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
@@ -60,6 +62,9 @@ import io.github.beppe2880.opencodemobile.core.domain.NoUpdateInstaller
 import io.github.beppe2880.opencodemobile.core.domain.ServerRepository
 import io.github.beppe2880.opencodemobile.core.domain.SettingsRepository
 import io.github.beppe2880.opencodemobile.core.domain.UpdateInstaller
+import io.github.beppe2880.opencodemobile.core.ui.platform.DesktopKeyStroke
+import io.github.beppe2880.opencodemobile.core.ui.platform.DesktopKeyboard
+import io.github.beppe2880.opencodemobile.core.ui.platform.LocalDesktopKeyboard
 import io.github.beppe2880.opencodemobile.core.ui.platform.LocalTitleBarSlot
 import io.github.beppe2880.opencodemobile.core.ui.platform.TitleBarSlot
 import io.github.beppe2880.opencodemobile.core.ui.theme.OcTheme
@@ -87,6 +92,55 @@ private val desktopUpdateModule = module { single<UpdateInstaller> { NoUpdateIns
  * relative to the system density; the window then fits more of the two-pane layout.
  */
 private const val DESKTOP_DENSITY_SCALE = 0.85f
+
+/** Ctrl+key combinations the shared shortcut handler owns (zoom's Q/±/0 are taken before these). */
+private val SHORTCUT_KEYS = setOf(
+    Key.B, Key.K, Key.L, Key.N, Key.O, Key.P, Key.T, Key.W, Key.X,
+    Key.Grave, Key.Comma, Key.Slash, Key.Tab,
+    Key.One, Key.Two, Key.Three, Key.Four, Key.Five, Key.Six, Key.Seven, Key.Eight, Key.Nine, Key.Zero,
+)
+
+/** Keys that complete the Ctrl+X leader chord in the shared handler. */
+private val LEADER_KEYS = setOf(
+    Key.N, Key.L, Key.S, Key.T, Key.W,
+    Key.One, Key.Two, Key.Three, Key.Four, Key.Five, Key.Six, Key.Seven, Key.Eight, Key.Nine, Key.Zero,
+)
+
+private val LETTER_KEYS = listOf(
+    Key.A, Key.B, Key.C, Key.D, Key.E, Key.F, Key.G, Key.H, Key.I, Key.J, Key.K, Key.L, Key.M,
+    Key.N, Key.O, Key.P, Key.Q, Key.R, Key.S, Key.T, Key.U, Key.V, Key.W, Key.X, Key.Y, Key.Z,
+)
+
+private fun KeyEvent.toDesktopStroke(): DesktopKeyStroke? {
+    val key = when (keyCode) {
+        KeyEvent.VK_ESCAPE -> Key.Escape
+        KeyEvent.VK_TAB -> Key.Tab
+        KeyEvent.VK_COMMA -> Key.Comma
+        KeyEvent.VK_SLASH -> Key.Slash
+        KeyEvent.VK_BACK_QUOTE -> Key.Grave
+        KeyEvent.VK_UP -> Key.DirectionUp
+        KeyEvent.VK_DOWN -> Key.DirectionDown
+        KeyEvent.VK_0 -> Key.Zero
+        KeyEvent.VK_1 -> Key.One
+        KeyEvent.VK_2 -> Key.Two
+        KeyEvent.VK_3 -> Key.Three
+        KeyEvent.VK_4 -> Key.Four
+        KeyEvent.VK_5 -> Key.Five
+        KeyEvent.VK_6 -> Key.Six
+        KeyEvent.VK_7 -> Key.Seven
+        KeyEvent.VK_8 -> Key.Eight
+        KeyEvent.VK_9 -> Key.Nine
+        in KeyEvent.VK_A..KeyEvent.VK_Z -> LETTER_KEYS[keyCode - KeyEvent.VK_A]
+        else -> return null
+    }
+    return DesktopKeyStroke(
+        key = key,
+        ctrl = isControlDown,
+        shift = isShiftDown,
+        alt = isAltDown,
+        meta = isMetaDown,
+    )
+}
 
 /** Whether the embedded Chromium (terminal/Mermaid) currently holds keyboard focus. */
 private fun cefHasFocus(): Boolean {
@@ -138,6 +192,7 @@ fun main() {
         }
 
         val exitApp: () -> Unit = { exitApplication() }
+        val desktopKeyboard = remember { DesktopKeyboard() }
 
         // The bundled app icon (same PNG the packaging uses): without it the window
         // shows the default JDK icon.
@@ -199,8 +254,45 @@ fun main() {
                     }
                 }
                 KeyboardFocusManager.getCurrentKeyboardFocusManager().addKeyEventDispatcher(dispatcher)
+                // Every other desktop shortcut travels the same window-level route (see
+                // DesktopKeyboard): the shared handler only saw keys while a text field
+                // held focus before. Registered after the zoom keys above, which win.
+                var leaderArmed = false
+                val strokeDispatcher = KeyEventDispatcher { event ->
+                    if (event.id != KeyEvent.KEY_PRESSED) {
+                        false
+                    } else if (cefHasFocus() && !(event.isControlDown && event.keyCode == KeyEvent.VK_BACK_QUOTE)) {
+                        // The terminal owns its keys; only Ctrl+` still toggles it closed.
+                        leaderArmed = false
+                        false
+                    } else {
+                        val stroke = event.toDesktopStroke()
+                        if (stroke == null) {
+                            leaderArmed = false
+                            false
+                        } else {
+                            val leaderNext = leaderArmed
+                            leaderArmed = stroke.ctrl && stroke.key == Key.X
+                            val handled = when {
+                                leaderNext -> stroke.key in LEADER_KEYS
+                                stroke.ctrl && stroke.key in SHORTCUT_KEYS -> true
+                                stroke.alt && (stroke.key == Key.DirectionDown || stroke.key == Key.DirectionUp) -> true
+                                stroke.key == Key.Escape -> true
+                                else -> false
+                            }
+                            if (handled) {
+                                desktopKeyboard.send(stroke)
+                                true
+                            } else {
+                                false
+                            }
+                        }
+                    }
+                }
+                KeyboardFocusManager.getCurrentKeyboardFocusManager().addKeyEventDispatcher(strokeDispatcher)
                 onDispose {
                     KeyboardFocusManager.getCurrentKeyboardFocusManager().removeKeyEventDispatcher(dispatcher)
+                    KeyboardFocusManager.getCurrentKeyboardFocusManager().removeKeyEventDispatcher(strokeDispatcher)
                 }
             }
             val density = LocalDensity.current
@@ -211,6 +303,7 @@ fun main() {
                 CompositionLocalProvider(
                     LocalDensity provides Density(density.density * densityScale, density.fontScale),
                     LocalTitleBarSlot provides titleBarSlot,
+                    LocalDesktopKeyboard provides desktopKeyboard,
                 ) {
                     Column(Modifier.fillMaxSize()) {
                         if (customDecorations) {
@@ -262,68 +355,82 @@ private fun WindowTitleBar(
     fun toggleMaximized() {
         state.placement = if (maximized) WindowPlacement.Floating else WindowPlacement.Maximized
     }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(40.dp)
-            .background(colors.bgDeep)
-            .pointerInput(window) {
-                detectDragGestures { change, dragAmount ->
-                    change.consume()
-                    val location = window.location
-                    window.location = Point(
-                        location.x + dragAmount.x.roundToInt(),
-                        location.y + dragAmount.y.roundToInt(),
+    Column {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(40.dp)
+                .background(colors.bgDeep)
+                .pointerInput(window) {
+                    // Track the press point absolutely instead of accumulating per-event deltas:
+                    // rounding each small delta lost movement (sticky, laggy following), while
+                    // anchoring to the start point self-corrects as the window moves.
+                    var startOffset = androidx.compose.ui.geometry.Offset.Zero
+                    var startLocation = Point()
+                    detectDragGestures(
+                        onDragStart = { offset ->
+                            startOffset = offset
+                            startLocation = window.location
+                        },
+                        onDrag = { change, _ ->
+                            change.consume()
+                            window.location = Point(
+                                startLocation.x + (change.position.x - startOffset.x).roundToInt(),
+                                startLocation.y + (change.position.y - startOffset.y).roundToInt(),
+                            )
+                        },
                     )
                 }
-            }
-            .pointerInput(state) {
-                detectTapGestures(onDoubleTap = { toggleMaximized() })
-            }
-            .padding(start = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (icon != null) {
-            Image(icon, contentDescription = null, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(8.dp))
-        }
-        Text(
-            text = "OpenCode",
-            style = MaterialTheme.typography.titleSmall,
-            color = colors.textBase,
-        )
-        // The session tabs, when the shared navigation puts them here.
-        Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.CenterStart) {
-            slot.content?.invoke()
-        }
-        TitleBarButton(label = "Minimize", onClick = { state.isMinimized = true }) {
-            Box(Modifier.width(11.dp).height(1.5.dp).background(colors.textBase))
-        }
-        TitleBarButton(
-            label = if (maximized) "Restore" else "Maximize",
-            onClick = { toggleMaximized() },
+                .pointerInput(state) {
+                    detectTapGestures(onDoubleTap = { toggleMaximized() })
+                }
+                .padding(start = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (maximized) {
-                Box(Modifier.size(14.dp)) {
-                    Box(
-                        Modifier.size(9.dp).align(Alignment.BottomStart).border(1.5.dp, colors.textBase),
-                    )
-                    Box(
-                        Modifier.size(9.dp).align(Alignment.TopEnd).background(colors.bgDeep).border(1.5.dp, colors.textBase),
-                    )
+            if (icon != null) {
+                Image(icon, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(8.dp))
+            }
+            Text(
+                text = "OpenCode",
+                style = MaterialTheme.typography.titleSmall,
+                color = colors.textBase,
+            )
+            // The session tabs, when the shared navigation puts them here.
+            Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.CenterStart) {
+                slot.content?.invoke()
+            }
+            TitleBarButton(label = "Minimize", onClick = { state.isMinimized = true }) {
+                Box(Modifier.width(11.dp).height(1.5.dp).background(colors.textBase))
+            }
+            TitleBarButton(
+                label = if (maximized) "Restore" else "Maximize",
+                onClick = { toggleMaximized() },
+            ) {
+                if (maximized) {
+                    Box(Modifier.size(14.dp)) {
+                        Box(
+                            Modifier.size(9.dp).align(Alignment.BottomStart).border(1.5.dp, colors.textBase),
+                        )
+                        Box(
+                            Modifier.size(9.dp).align(Alignment.TopEnd).background(colors.bgDeep).border(1.5.dp, colors.textBase),
+                        )
+                    }
+                } else {
+                    Box(Modifier.size(10.dp).border(1.5.dp, colors.textBase))
                 }
-            } else {
-                Box(Modifier.size(10.dp).border(1.5.dp, colors.textBase))
+            }
+            TitleBarButton(label = "Close", onClick = onClose, danger = true) { hovered ->
+                Icon(
+                    Icons.Filled.Close,
+                    contentDescription = null,
+                    tint = if (hovered) Color.White else colors.textBase,
+                    modifier = Modifier.size(16.dp),
+                )
             }
         }
-        TitleBarButton(label = "Close", onClick = onClose, danger = true) { hovered ->
-            Icon(
-                Icons.Filled.Close,
-                contentDescription = null,
-                tint = if (hovered) Color.White else colors.textBase,
-                modifier = Modifier.size(16.dp),
-            )
-        }
+        // Separates the title bar (and the tabs inside it) from the content below.
+        HorizontalDivider(color = colors.borderBase)
     }
 }
 
