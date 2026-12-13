@@ -381,8 +381,13 @@ private fun WindowTitleBar(
     val colors = OcTheme.colors
     val maximized = state.placement == WindowPlacement.Maximized
     fun toggleMaximized() {
-        state.placement = if (maximized) WindowPlacement.Floating else WindowPlacement.Maximized
+        // The WM animates its own maximize/restore; only fall back to Compose's
+        // placement (no WM hints without a WM) when no WM answers.
+        if (!NativeWindowControl.toggleMaximized(window)) {
+            state.placement = if (maximized) WindowPlacement.Floating else WindowPlacement.Maximized
+        }
     }
+    LaunchedEffect(window) { NativeWindowControl.prewarm() }
     Column {
         Row(
             modifier = Modifier
@@ -413,6 +418,8 @@ private fun WindowTitleBar(
                     var lastScreen = Point()
                     var dragging = false
                     var pressActive = false
+                    // True once the WM has taken over this drag (see below).
+                    var nativeMove = false
                     awaitPointerEventScope {
                         while (true) {
                             val event = awaitPointerEvent(PointerEventPass.Initial)
@@ -422,6 +429,7 @@ private fun WindowTitleBar(
                                     if (event.buttons.isPrimaryPressed && change.position.x <= size.width - buttonsWidthPx) {
                                         pressActive = true
                                         dragging = false
+                                        nativeMove = false
                                         startLocation = window.location
                                         startScreen = Point(
                                             startLocation.x + change.position.x.roundToInt(),
@@ -431,7 +439,8 @@ private fun WindowTitleBar(
                                     }
                                 }
                                 event.type == PointerEventType.Release -> {
-                                    if (pressActive && dragging) {
+                                    // A WM-owned drag already snapped (or not) itself.
+                                    if (pressActive && dragging && !nativeMove) {
                                         // Snap by where the cursor was released, not the
                                         // window's edge: a window wider than half the
                                         // screen would otherwise tile on any release.
@@ -459,6 +468,7 @@ private fun WindowTitleBar(
                                     }
                                     pressActive = false
                                     dragging = false
+                                    nativeMove = false
                                 }
                                 pressActive -> {
                                     val locationNow = window.location
@@ -467,11 +477,25 @@ private fun WindowTitleBar(
                                         locationNow.y + change.position.y.roundToInt(),
                                     )
                                     lastScreen = screen
+                                    // The WM owns this drag now; never fight it by hand.
+                                    if (nativeMove) {
+                                        change.consume()
+                                        continue
+                                    }
                                     if (!dragging) {
                                         val fromStartX = (screen.x - startScreen.x).toFloat()
                                         val fromStartY = (screen.y - startScreen.y).toFloat()
                                         if (kotlin.math.hypot(fromStartX, fromStartY) < 3f) continue
                                         dragging = true
+                                        // Hand the move to the window manager (its snap
+                                        // previews and animations included) when one is
+                                        // there; the manual tracking below is the fallback
+                                        // for WM-less sessions (headless tests).
+                                        if (NativeWindowControl.beginMove(window, screen.x, screen.y)) {
+                                            nativeMove = true
+                                            change.consume()
+                                            continue
+                                        }
                                         val maximizedNow = state.placement == WindowPlacement.Maximized
                                         val tiled = floatingBounds
                                         if (maximizedNow || tiled != null) {

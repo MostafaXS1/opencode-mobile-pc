@@ -27,6 +27,9 @@ kotlin {
             implementation(libs.compose.material3)
             implementation(libs.compose.material.icons.extended)
             implementation(libs.koin.core)
+            // X11 client messages so the WM owns title-bar drags/maximize when custom
+            // decorations are on (see NativeWindowControl); Linux-only at runtime.
+            implementation("net.java.dev.jna:jna:5.14.0")
         }
     }
 }
