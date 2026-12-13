@@ -6,6 +6,7 @@
     <string name="app_shortcuts_title">Keyboard shortcuts</string>
     <string name="app_shortcut_new_session">New session</string>
     <string name="app_shortcut_sessions">Go to the session list</string>
+    <string name="app_shortcut_search">Search sessions</string>
     <string name="app_shortcut_close_tab">Close the current tab</string>
     <string name="app_shortcut_switch_tab">Switch between tabs</string>
     <string name="app_shortcut_jump_tab">Jump to a tab by number</string>
@@ -26,6 +27,7 @@
     <string name="app_tab_close_right">Close tabs to the right</string>
     <string name="app_tab_reopen">Reopen closed tab</string>
     <string name="app_tab_pop_out">Open in new window</string>
+    <string name="app_settings_tab">Settings</string>
     <string name="app_show_sessions">Show sessions</string>
     <string name="app_session_drawer">Chat list</string>
     <string name="app_share_needs_server">Connect to a server to start a session with the shared content. It waits here until then.</string>

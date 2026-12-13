@@ -6,6 +6,7 @@
     <string name="app_shortcuts_title">Atalhos de teclado</string>
     <string name="app_shortcut_new_session">Nova sessão</string>
     <string name="app_shortcut_sessions">Ir para a lista de sessões</string>
+    <string name="app_shortcut_search">Buscar sessões</string>
     <string name="app_shortcut_close_tab">Fechar a aba atual</string>
     <string name="app_shortcut_switch_tab">Alternar entre abas</string>
     <string name="app_shortcut_jump_tab">Ir para uma aba pelo número</string>
@@ -26,6 +27,7 @@
     <string name="app_tab_close_right">Fechar abas à direita</string>
     <string name="app_tab_reopen">Reabrir aba fechada</string>
     <string name="app_tab_pop_out">Abrir em nova janela</string>
+    <string name="app_settings_tab">Configurações</string>
     <string name="app_show_sessions">Mostrar sessões</string>
     <string name="app_session_drawer">Lista de chats</string>
     <string name="app_share_needs_server">Conecte-se a um servidor para iniciar uma sessão com o conteúdo compartilhado. Ele fica aqui até lá.</string>

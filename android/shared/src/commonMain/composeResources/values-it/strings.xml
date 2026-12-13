@@ -6,6 +6,7 @@
     <string name="app_shortcuts_title">Scorciatoie da tastiera</string>
     <string name="app_shortcut_new_session">Nuova sessione</string>
     <string name="app_shortcut_sessions">Vai all'elenco delle sessioni</string>
+    <string name="app_shortcut_search">Cerca nelle sessioni</string>
     <string name="app_shortcut_close_tab">Chiudi la scheda corrente</string>
     <string name="app_shortcut_switch_tab">Passa tra le schede</string>
     <string name="app_shortcut_jump_tab">Vai a una scheda per numero</string>
@@ -26,6 +27,7 @@
     <string name="app_tab_close_right">Chiudi le schede a destra</string>
     <string name="app_tab_reopen">Riapri la scheda chiusa</string>
     <string name="app_tab_pop_out">Apri in una nuova finestra</string>
+    <string name="app_settings_tab">Impostazioni</string>
     <string name="app_show_sessions">Mostra le sessioni</string>
     <string name="app_session_drawer">Elenco chat</string>
     <string name="app_share_needs_server">Connettiti a un server per avviare una sessione con il contenuto condiviso. Fino ad allora resta qui in attesa.</string>

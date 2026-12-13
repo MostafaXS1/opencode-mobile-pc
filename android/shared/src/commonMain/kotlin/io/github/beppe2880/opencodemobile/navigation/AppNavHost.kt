@@ -39,6 +39,7 @@ import androidx.compose.material.icons.outlined.DragIndicator
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Keyboard
 import androidx.compose.material.icons.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -162,6 +163,7 @@ import io.github.beppe2880.opencodemobile.shared.resources.app_quick_switcher_hi
 import io.github.beppe2880.opencodemobile.shared.resources.app_select_session
 import io.github.beppe2880.opencodemobile.shared.resources.app_select_session_message
 import io.github.beppe2880.opencodemobile.shared.resources.app_session_drawer
+import io.github.beppe2880.opencodemobile.shared.resources.app_settings_tab
 import io.github.beppe2880.opencodemobile.shared.resources.app_share_discard
 import io.github.beppe2880.opencodemobile.shared.resources.app_share_needs_server
 import io.github.beppe2880.opencodemobile.shared.resources.app_shortcut_back
@@ -170,6 +172,7 @@ import io.github.beppe2880.opencodemobile.shared.resources.app_shortcut_jump_tab
 import io.github.beppe2880.opencodemobile.shared.resources.app_shortcut_leader
 import io.github.beppe2880.opencodemobile.shared.resources.app_shortcut_new_session
 import io.github.beppe2880.opencodemobile.shared.resources.app_shortcut_reopen_tab
+import io.github.beppe2880.opencodemobile.shared.resources.app_shortcut_search
 import io.github.beppe2880.opencodemobile.shared.resources.app_shortcut_send
 import io.github.beppe2880.opencodemobile.shared.resources.app_shortcut_sessions
 import io.github.beppe2880.opencodemobile.shared.resources.app_shortcut_settings
@@ -314,6 +317,8 @@ fun AppNavHost(
 
     // Handed to the session list, which opens its sheet and clears it.
     var pendingNewSession by rememberSaveable { mutableStateOf(false) }
+    // Increments on Ctrl+F; the session list opens and focuses its search field.
+    var searchRequest by rememberSaveable { mutableIntStateOf(0) }
     LaunchedEffect(openNewSession, hasActiveServer) {
         if (!openNewSession || !hasActiveServer) return@LaunchedEffect
         navController.popBackStack(SessionsDestination, inclusive = false)
@@ -611,6 +616,12 @@ fun AppNavHost(
                     true
                 }
                 Key.L, Key.P, Key.O -> navController.popBackStack(SessionsDestination, inclusive = false)
+                Key.F -> {
+                    navController.popBackStack(SessionsDestination, inclusive = false)
+                    listHidden = false
+                    searchRequest++
+                    true
+                }
                 Key.B -> {
                     listHidden = !listHidden
                     true
@@ -647,8 +658,16 @@ fun AppNavHost(
     }
 
     Column(modifier) {
-        val showTabs = desktopFormFactor && hasActiveServer && openedTabs.isNotEmpty() &&
-            (chatSessionId != null || topEntry?.destination?.hasRoute<SessionsDestination>() == true)
+        // Settings is a tab of its own: the bar stays up while it is open, gear selected.
+        val settingsOpen = topEntry?.destination?.hasRoute<SettingsDestination>() == true
+        val showTabs = desktopFormFactor && hasActiveServer &&
+            (
+                (
+                    openedTabs.isNotEmpty() &&
+                        (chatSessionId != null || topEntry?.destination?.hasRoute<SessionsDestination>() == true || settingsOpen)
+                    ) ||
+                    settingsOpen
+                )
         // With the app's own title bar the tabs sit in it, beside the app name, instead of
         // in a row under it; the desktop host provides the slot and draws it there.
         val titleBarSlot = LocalTitleBarSlot.current
@@ -670,6 +689,14 @@ fun AppNavHost(
                         onReopenClosed = ::reopenClosedTab,
                         reopenEnabled = closedTabs.isNotEmpty(),
                         popOut = popOutSession,
+                        settingsActive = settingsOpen,
+                        onSettingsClick = {
+                            if (settingsOpen) {
+                                navController.popBackStack()
+                            } else {
+                                navController.navigate(SettingsDestination()) { launchSingleTop = true }
+                            }
+                        },
                     )
                 }
             } else {
@@ -689,6 +716,14 @@ fun AppNavHost(
                 onReopenClosed = ::reopenClosedTab,
                 reopenEnabled = closedTabs.isNotEmpty(),
                 popOut = popOutSession,
+                settingsActive = settingsOpen,
+                onSettingsClick = {
+                    if (settingsOpen) {
+                        navController.popBackStack()
+                    } else {
+                        navController.navigate(SettingsDestination()) { launchSingleTop = true }
+                    }
+                },
             )
         }
         if (showShortcutsHelp) {
@@ -744,6 +779,7 @@ fun AppNavHost(
                     onOpenWhatsNew = navController::openWhatsNew,
                     openNewSession = pendingNewSession,
                     onNewSessionOpened = { pendingNewSession = false },
+                    searchRequest = searchRequest,
                     selectSession = pendingSelection,
                     onSessionSelected = { pendingSelection = null },
                     onSessionPicked = { id ->
@@ -908,6 +944,8 @@ private fun SessionsListDetail(
     onBrowseFiles: (String) -> Unit,
     openNewSession: Boolean,
     onNewSessionOpened: () -> Unit,
+    /** Increments to open and focus session search (desktop Ctrl+F). */
+    searchRequest: Int = 0,
     /** A chat to select beside the list (moved there from full screen when the window widened). */
     selectSession: String?,
     onSessionSelected: () -> Unit,
@@ -961,6 +999,7 @@ private fun SessionsListDetail(
                 onOpenServers = onOpenServers,
                 openNewSession = openNewSession,
                 onNewSessionOpened = onNewSessionOpened,
+                searchRequest = searchRequest,
                 banner = { UpdateBanner() },
                 headerTop = { WhatsNewButtonRoute(onOpen = onOpenWhatsNew) },
                 demo = demo,
@@ -1056,6 +1095,7 @@ private fun SessionsListDetail(
                         onListHiddenChange(false)
                         onNewSessionOpened()
                     },
+                    searchRequest = searchRequest,
                     modifier = Modifier.width(listWidth).fillMaxHeight().clipToBounds(),
                     banner = { UpdateBanner() },
                     headerTop = { WhatsNewButtonRoute(onOpen = onOpenWhatsNew) },
@@ -1175,6 +1215,9 @@ private fun SessionTabBar(
     reopenEnabled: Boolean = false,
     /** Opens a tab in its own window; null where that is not available. */
     popOut: ((String) -> Unit)? = null,
+    /** The gear tab at the end of the bar is selected while Settings is the top destination. */
+    settingsActive: Boolean = false,
+    onSettingsClick: () -> Unit = {},
 ) {
     val c = OcTheme.colors
     val closeLabel = stringResource(UiRes.string.oc_close)
@@ -1287,6 +1330,25 @@ private fun SessionTabBar(
                     }
                 }
             }
+            // Settings as its own tab: selected while its destination is on top.
+            Surface(
+                shape = RoundedCornerShape(OcRadius.md),
+                color = if (settingsActive) c.layer02 else c.bgBase,
+                border = BorderStroke(1.dp, c.borderBase),
+                modifier = Modifier.clickable { onSettingsClick() }.testTag("tab_settings_button"),
+            ) {
+                Box(
+                    Modifier.padding(horizontal = OcSpacing.sm, vertical = 6.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        Icons.Outlined.Settings,
+                        contentDescription = stringResource(Res.string.app_settings_tab),
+                        tint = if (settingsActive) c.textBase else c.textMuted,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+            }
             IconButton(onClick = onShortcutsHelp, modifier = Modifier.size(28.dp).testTag("shortcuts_help_button")) {
                 Icon(
                     Icons.Outlined.Keyboard,
@@ -1383,6 +1445,7 @@ private fun ShortcutsHelpDialog(onDismiss: () -> Unit) {
         "Ctrl+N" to Res.string.app_shortcut_new_session,
         "Ctrl+L, Ctrl+P, Ctrl+O" to Res.string.app_shortcut_sessions,
         "Ctrl+K" to Res.string.app_shortcut_switcher,
+        "Ctrl+F" to Res.string.app_shortcut_search,
         "Ctrl+B" to Res.string.app_shortcut_sidebar,
         "Ctrl+W" to Res.string.app_shortcut_close_tab,
         "Ctrl+Tab, Ctrl+Shift+Tab, Alt+↑, Alt+↓" to Res.string.app_shortcut_switch_tab,

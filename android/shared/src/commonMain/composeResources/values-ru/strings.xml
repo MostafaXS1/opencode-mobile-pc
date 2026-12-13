@@ -6,6 +6,7 @@
     <string name="app_shortcuts_title">Сочетания клавиш</string>
     <string name="app_shortcut_new_session">Новый сеанс</string>
     <string name="app_shortcut_sessions">Перейти к списку сеансов</string>
+    <string name="app_shortcut_search">Поиск сеансов</string>
     <string name="app_shortcut_close_tab">Закрыть текущую вкладку</string>
     <string name="app_shortcut_switch_tab">Переключаться между вкладками</string>
     <string name="app_shortcut_jump_tab">Перейти к вкладке по номеру</string>
@@ -26,6 +27,7 @@
     <string name="app_tab_close_right">Закрыть вкладки справа</string>
     <string name="app_tab_reopen">Повторно открыть закрытую вкладку</string>
     <string name="app_tab_pop_out">Открыть в новом окне</string>
+    <string name="app_settings_tab">Настройки</string>
     <string name="app_show_sessions">Показать сессии</string>
     <string name="app_session_drawer">Список чатов</string>
     <string name="app_share_needs_server">Подключитесь к серверу, чтобы начать сессию с общим контентом. До этого он будет ждать здесь.</string>

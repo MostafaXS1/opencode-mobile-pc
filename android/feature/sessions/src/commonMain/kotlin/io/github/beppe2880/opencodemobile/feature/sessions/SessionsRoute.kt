@@ -39,6 +39,8 @@ fun SessionsRoute(
     /** Shown in the drawer over a chat (see [SessionsScreen]). */
     inDrawer: Boolean = false,
     onOpenServers: (() -> Unit)? = null,
+    /** Increments to open and focus search, for the desktop Ctrl+F shortcut. */
+    searchRequest: Int = 0,
 ) {
     val viewModel: SessionsViewModel = koinViewModel()
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -93,6 +95,7 @@ fun SessionsRoute(
         demo = demo,
         inDrawer = inDrawer,
         onOpenServers = onOpenServers,
+        searchRequest = searchRequest,
     )
 }
 

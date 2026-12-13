@@ -6,6 +6,7 @@
     <string name="app_shortcuts_title">Atajos de teclado</string>
     <string name="app_shortcut_new_session">Nueva sesión</string>
     <string name="app_shortcut_sessions">Ir a la lista de sesiones</string>
+    <string name="app_shortcut_search">Buscar sesiones</string>
     <string name="app_shortcut_close_tab">Cerrar la pestaña actual</string>
     <string name="app_shortcut_switch_tab">Cambiar entre pestañas</string>
     <string name="app_shortcut_jump_tab">Saltar a una pestaña por número</string>
@@ -26,6 +27,7 @@
     <string name="app_tab_close_right">Cerrar las pestañas a la derecha</string>
     <string name="app_tab_reopen">Reabrir la pestaña cerrada</string>
     <string name="app_tab_pop_out">Abrir en ventana nueva</string>
+    <string name="app_settings_tab">Ajustes</string>
     <string name="app_show_sessions">Mostrar sesiones</string>
     <string name="app_session_drawer">Lista de chats</string>
     <string name="app_share_needs_server">Conéctate a un servidor para iniciar una sesión con el contenido compartido. Hasta entonces, espera aquí.</string>

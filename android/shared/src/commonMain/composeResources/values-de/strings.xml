@@ -6,6 +6,7 @@
     <string name="app_shortcuts_title">Tastaturkürzel</string>
     <string name="app_shortcut_new_session">Neue Sitzung</string>
     <string name="app_shortcut_sessions">Zur Sitzungsliste gehen</string>
+    <string name="app_shortcut_search">Sitzungen durchsuchen</string>
     <string name="app_shortcut_close_tab">Aktuellen Tab schließen</string>
     <string name="app_shortcut_switch_tab">Zwischen Tabs wechseln</string>
     <string name="app_shortcut_jump_tab">Zu einem Tab per Nummer springen</string>
@@ -26,6 +27,7 @@
     <string name="app_tab_close_right">Tabs rechts schließen</string>
     <string name="app_tab_reopen">Geschlossenen Tab erneut öffnen</string>
     <string name="app_tab_pop_out">In neuem Fenster öffnen</string>
+    <string name="app_settings_tab">Einstellungen</string>
     <string name="app_show_sessions">Sitzungen anzeigen</string>
     <string name="app_session_drawer">Chatliste</string>
     <string name="app_share_needs_server">Verbinde dich mit einem Server, um mit dem geteilten Inhalt eine Sitzung zu starten. Bis dahin wartet er hier.</string>

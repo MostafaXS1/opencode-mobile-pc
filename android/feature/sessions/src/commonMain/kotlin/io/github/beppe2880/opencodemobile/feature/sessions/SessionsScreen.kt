@@ -275,6 +275,8 @@ fun SessionsScreen(
      */
     inDrawer: Boolean = false,
     onOpenServers: (() -> Unit)? = null,
+    /** Increments to open and focus search, for the desktop Ctrl+F shortcut. */
+    searchRequest: Int = 0,
 ) {
     val c = OcTheme.colors
     val focusManager = LocalFocusManager.current
@@ -287,6 +289,14 @@ fun SessionsScreen(
     val dismissSearchInput = {
         requestSearchFocus = false
         focusManager.clearFocus()
+    }
+    var handledSearchRequest by remember { mutableIntStateOf(searchRequest) }
+    LaunchedEffect(searchRequest) {
+        if (searchRequest != handledSearchRequest) {
+            handledSearchRequest = searchRequest
+            if (state.selectionMode) onEvent(SessionsEvent.ExitSelection)
+            requestSearchFocus = true
+        }
     }
     LaunchedEffect(requestSearchFocus) {
         if (requestSearchFocus) {
@@ -581,15 +591,19 @@ private fun SessionsTopBar(
                 onClick = onSearch,
                 modifier = Modifier.testTag("sessions_search_button"),
             )
-            OcIconButton(
-                icon = Icons.Outlined.Settings,
-                contentDescription = stringResource(Res.string.sessions_settings),
-                onClick = {
-                    onLeaveSearch()
-                    onEvent(SessionsEvent.OpenSettings)
-                },
-                modifier = Modifier.testTag("sessions_settings_button"),
-            )
+            // On desktop Settings is the gear tab in the title/tab bar (and Ctrl+,), so the
+            // duplicate gear beside Search would only crowd the pane header.
+            if (!desktopFormFactor) {
+                OcIconButton(
+                    icon = Icons.Outlined.Settings,
+                    contentDescription = stringResource(Res.string.sessions_settings),
+                    onClick = {
+                        onLeaveSearch()
+                        onEvent(SessionsEvent.OpenSettings)
+                    },
+                    modifier = Modifier.testTag("sessions_settings_button"),
+                )
+            }
         },
     )
 }
@@ -643,7 +657,12 @@ private fun SelectionTopBar(state: SessionsState, onEvent: (SessionsEvent) -> Un
                             val label = stringResource(action.label)
                             TooltipBox(
                                 positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Below),
-                                tooltip = { PlainTooltip { Text(label) } },
+                                tooltip = {
+                                    PlainTooltip(
+                                        containerColor = c.bgInverse,
+                                        contentColor = c.textInverse,
+                                    ) { Text(label) }
+                                },
                                 state = rememberTooltipState(),
                                 focusable = false,
                             ) {

@@ -6,6 +6,7 @@
     <string name="app_shortcuts_title">キーボードショートカット</string>
     <string name="app_shortcut_new_session">新しいセッション</string>
     <string name="app_shortcut_sessions">セッション一覧へ移動</string>
+    <string name="app_shortcut_search">セッションを検索</string>
     <string name="app_shortcut_close_tab">現在のタブを閉じる</string>
     <string name="app_shortcut_switch_tab">タブを切り替える</string>
     <string name="app_shortcut_jump_tab">番号でタブへジャンプ</string>
@@ -26,6 +27,7 @@
     <string name="app_tab_close_right">右側のタブを閉じる</string>
     <string name="app_tab_reopen">閉じたタブを開き直す</string>
     <string name="app_tab_pop_out">新しいウィンドウで開く</string>
+    <string name="app_settings_tab">設定</string>
     <string name="app_show_sessions">セッションを表示</string>
     <string name="app_session_drawer">チャット一覧</string>
     <string name="app_share_needs_server">共有された内容でセッションを開始するには、サーバーに接続してください。それまではここで待機します。</string>
