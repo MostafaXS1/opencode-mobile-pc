@@ -107,12 +107,13 @@ object NativeWindowControl {
      * with its own edge snapping (and preview) and animations. Returns false when no WM
      * took the move, so the caller can fall back to manual dragging.
      */
-    fun beginMove(window: Window, rootX: Int, rootY: Int): Boolean = synchronized(lock) {
+    fun beginMove(window: Window, rootX: Int, rootY: Int, source: Int = 1): Boolean = synchronized(lock) {
         if (!ensureDisplay() || !hasWindowManagerLocked()) return@synchronized false
         val xid = findWindowIdLocked() ?: return@synchronized false
         val atom = intern("_NET_WM_MOVERESIZE", onlyIfExists = true) ?: return@synchronized false
-        // EWMH: root_x, root_y, direction, button, source (1 = application).
-        sendClientMessage(xid, atom, longArrayOf(rootX.toLong(), rootY.toLong(), MOVERESIZE_MOVE, 1, 1))
+        // EWMH: root_x, root_y, direction, button, source (1 = application, 2 = pager/other;
+        // some WMs only honor one of them, so the caller may retry with the other).
+        sendClientMessage(xid, atom, longArrayOf(rootX.toLong(), rootY.toLong(), MOVERESIZE_MOVE, 1, source.toLong()))
     }
 
     /** Toggles maximization through the WM (animated), false to use Compose's placement. */
