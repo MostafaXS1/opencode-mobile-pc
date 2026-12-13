@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -40,9 +39,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
+import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
+import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
@@ -102,7 +107,7 @@ private const val DESKTOP_DENSITY_SCALE = 0.85f
 
 /** Ctrl+key combinations the shared shortcut handler owns (zoom's Q/±/0 are taken before these). */
 private val SHORTCUT_KEYS = setOf(
-    Key.B, Key.K, Key.L, Key.N, Key.O, Key.P, Key.T, Key.W, Key.X,
+    Key.B, Key.F, Key.K, Key.L, Key.N, Key.O, Key.P, Key.T, Key.W, Key.X,
     Key.Grave, Key.Comma, Key.Slash, Key.Tab,
     Key.One, Key.Two, Key.Three, Key.Four, Key.Five, Key.Six, Key.Seven, Key.Eight, Key.Nine, Key.Zero,
 )
@@ -351,7 +356,7 @@ fun main() {
                         // The app's own frame: a hairline border (the resize strips come
                         // built into WindowDecoration.Undecorated above).
                         OcTheme(darkTheme = appSettings.theme.isDark(), openCodeTheme = appSettings.openCodeTheme) {
-                            Box(Modifier.fillMaxSize().border(1.dp, OcTheme.colors.borderBase))
+                            Box(Modifier.fillMaxSize().border(1.dp, OcTheme.colors.borderMuted))
                         }
                     }
                 }
@@ -385,24 +390,122 @@ private fun WindowTitleBar(
                 .height(40.dp)
                 .background(colors.bgDeep)
                 .pointerInput(window) {
-                    // Track the press point absolutely instead of accumulating per-event deltas:
-                    // rounding each small delta lost movement (sticky, laggy following), while
-                    // anchoring to the start point self-corrects as the window moves.
-                    var startOffset = androidx.compose.ui.geometry.Offset.Zero
+                    // Drag tracking in the initial pass in absolute screen coordinates:
+                    // pointer positions are relative to the moving window, so deltas
+                    // between them feed back and the window only follows halfway.
+                    // Adding the window location back gives the cursor's screen point,
+                    // which is stable as the window moves. Starts on the first move
+                    // (no touch slop) and works from anywhere on the bar, tabs
+                    // included — a press that does not move still clicks through to
+                    // the tab under it. Releasing at a screen edge snaps like a
+                    // decorated window (top maximizes, sides halve), and dragging
+                    // out of maximized/tiled restores first.
+                    val screenBounds = window.graphicsConfiguration.bounds
+                    val insets = java.awt.Toolkit.getDefaultToolkit().getScreenInsets(window.graphicsConfiguration)
+                    val workX = screenBounds.x + insets.left
+                    val workY = screenBounds.y + insets.top
+                    val workWidth = screenBounds.width - insets.left - insets.right
+                    val workHeight = screenBounds.height - insets.top - insets.bottom
+                    val buttonsWidthPx = 138.dp.toPx()
+                    var floatingBounds: java.awt.Rectangle? = null
                     var startLocation = Point()
-                    detectDragGestures(
-                        onDragStart = { offset ->
-                            startOffset = offset
-                            startLocation = window.location
-                        },
-                        onDrag = { change, _ ->
-                            change.consume()
-                            window.location = Point(
-                                startLocation.x + (change.position.x - startOffset.x).roundToInt(),
-                                startLocation.y + (change.position.y - startOffset.y).roundToInt(),
-                            )
-                        },
-                    )
+                    var startScreen = Point()
+                    var lastScreen = Point()
+                    var dragging = false
+                    var pressActive = false
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            val change = event.changes.firstOrNull() ?: continue
+                            when {
+                                change.changedToDownIgnoreConsumed() -> {
+                                    if (event.buttons.isPrimaryPressed && change.position.x <= size.width - buttonsWidthPx) {
+                                        pressActive = true
+                                        dragging = false
+                                        startLocation = window.location
+                                        startScreen = Point(
+                                            startLocation.x + change.position.x.roundToInt(),
+                                            startLocation.y + change.position.y.roundToInt(),
+                                        )
+                                        lastScreen = startScreen
+                                    }
+                                }
+                                event.type == PointerEventType.Release -> {
+                                    if (pressActive && dragging) {
+                                        // Snap by where the cursor was released, not the
+                                        // window's edge: a window wider than half the
+                                        // screen would otherwise tile on any release.
+                                        when {
+                                            lastScreen.y <= workY + 8 -> {
+                                                // Remember the floating bounds to restore when
+                                                // dragging back out of the maximized state.
+                                                if (state.placement != WindowPlacement.Maximized) floatingBounds = window.bounds
+                                                state.placement = WindowPlacement.Maximized
+                                                // Set the bounds too: the placement alone only
+                                                // resizes through the window manager's hints.
+                                                window.setBounds(workX, workY, workWidth, workHeight)
+                                            }
+                                            lastScreen.x <= workX + 8 -> {
+                                                if (state.placement != WindowPlacement.Maximized) floatingBounds = window.bounds
+                                                window.setBounds(workX, workY, workWidth / 2, workHeight)
+                                            }
+                                            lastScreen.x >= workX + workWidth - 8 -> {
+                                                if (state.placement != WindowPlacement.Maximized) floatingBounds = window.bounds
+                                                window.setBounds(workX + workWidth / 2, workY, workWidth - workWidth / 2, workHeight)
+                                            }
+                                            else -> floatingBounds = null
+                                        }
+                                        change.consume()
+                                    }
+                                    pressActive = false
+                                    dragging = false
+                                }
+                                pressActive -> {
+                                    val locationNow = window.location
+                                    val screen = Point(
+                                        locationNow.x + change.position.x.roundToInt(),
+                                        locationNow.y + change.position.y.roundToInt(),
+                                    )
+                                    lastScreen = screen
+                                    if (!dragging) {
+                                        val fromStartX = (screen.x - startScreen.x).toFloat()
+                                        val fromStartY = (screen.y - startScreen.y).toFloat()
+                                        if (kotlin.math.hypot(fromStartX, fromStartY) < 3f) continue
+                                        dragging = true
+                                        val maximizedNow = state.placement == WindowPlacement.Maximized
+                                        val tiled = floatingBounds
+                                        if (maximizedNow || tiled != null) {
+                                            val fraction = if (maximizedNow) {
+                                                (startScreen.x - workX).toFloat() / workWidth.coerceAtLeast(1)
+                                            } else {
+                                                (startScreen.x - startLocation.x).toFloat() / window.width.coerceAtLeast(1)
+                                            }
+                                            val yOffset = startScreen.y - startLocation.y
+                                            if (maximizedNow) state.placement = WindowPlacement.Floating
+                                            // Let the restore land, then re-anchor under the cursor.
+                                            javax.swing.Timer(50) {
+                                                if (tiled != null) window.setBounds(tiled)
+                                                val restoredWidth = window.width.coerceAtLeast(1)
+                                                val pointer = java.awt.MouseInfo.getPointerInfo().location
+                                                startLocation = Point(
+                                                    pointer.x - (restoredWidth * fraction).roundToInt(),
+                                                    pointer.y - yOffset,
+                                                )
+                                                window.location = startLocation
+                                                startScreen = pointer
+                                                floatingBounds = null
+                                            }.start()
+                                        }
+                                    }
+                                    change.consume()
+                                    window.location = Point(
+                                        startLocation.x + (screen.x - startScreen.x),
+                                        startLocation.y + (screen.y - startScreen.y),
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
                 .pointerInput(state) {
                     detectTapGestures(onDoubleTap = { toggleMaximized() })
@@ -452,8 +555,16 @@ private fun WindowTitleBar(
                 )
             }
         }
-        // Separates the title bar (and the tabs inside it) from the content below.
-        HorizontalDivider(color = colors.borderBase)
+        // Separates the title bar (and the tabs inside it) from the content below,
+        // in the same color as the app's other dividers: borderBase over the page
+        // background. Composited explicitly because the translucent border color
+        // rendered near-white at this seam (nothing opaque behind it).
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(colors.borderBase.compositeOver(colors.bgBase)),
+        )
     }
 }
 
